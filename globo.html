@@ -257,8 +257,8 @@ textarea{width:100%;height:130px;background:#0b0f18;border:1px solid var(--line)
   <div class="tabs" role="tablist"><button data-p="adj" class="on">Ajustar na tela</button><button data-p="utm">Cantos UTM</button><button data-p="wf">World file</button></div>
   <div class="pane on" id="p-adj">
     <p class="hint">Toque no globo para mover o centro da imagem até lá.</p>
-    <div class="fld"><span>Largura no terreno</span><div class="rng"><input type="range" id="oeW" min="0" max="1000" value="500"><output id="oeWV"></output></div></div>
-    <div class="fld"><span>Rotação</span><div class="rng"><input type="range" id="oeR" min="-180" max="180" step="0.5" value="0"><output id="oeRV"></output></div></div>
+    <div class="fld"><span>Largura no terreno</span><div class="rng"><input type="range" id="oeW" min="0" max="1000" value="500"><output id="oeWV"></output></div><div class="rng"><input inputmode="decimal" id="oeWn" aria-label="Largura em metros" style="flex:1;background:#0b0f18;border:1px solid var(--line);border-radius:12px;height:44px;padding:0 12px;font-size:16px"><span style="min-width:76px">metros</span></div></div>
+    <div class="fld"><span>Rotação</span><div class="rng"><input type="range" id="oeR" min="-180" max="180" step="0.5" value="0"><output id="oeRV"></output></div><div class="rng"><input inputmode="decimal" id="oeRn" aria-label="Rotação em graus" style="flex:1;background:#0b0f18;border:1px solid var(--line);border-radius:12px;height:44px;padding:0 12px;font-size:16px"><span style="min-width:76px">graus</span></div></div>
     <div class="nud"><button data-n="0,1" aria-label="Mover para o norte">↑</button><button data-n="0,-1" aria-label="Mover para o sul">↓</button><button data-n="-1,0" aria-label="Mover para o oeste">←</button><button data-n="1,0" aria-label="Mover para o leste">→</button></div>
     <div class="acts"><button class="btn full" id="oeCenter">Trazer para o centro da tela</button></div>
   </div>
@@ -586,10 +586,10 @@ $('#iMeasure').addEventListener('click',()=>{startMeasure();measure.push({lat:in
 // ---------- minha localização ----------
 $('#bGps').addEventListener('click',()=>{
   if(!navigator.geolocation){toast('Localização indisponível neste navegador');return}
-  if(gpsW!==null&&me){G.pointOfView({lat:me.lat,lng:me.lng,altitude:.0008},1500);return}
+  if(gpsW!==null&&me){G.pointOfView({lat:me.lat,lng:me.lng,altitude:0.4/R},1500);return}
   toast('Buscando sua localização…');let first=true;
   gpsW=navigator.geolocation.watchPosition(p=>{const el=me&&me.el;me={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,el};html();$('#bGps').classList.add('on');
-    if(first){first=false;G.controls().autoRotate=false;G.pointOfView({lat:me.lat,lng:me.lng,altitude:.0008},2000);toast('UTM '+utmRaw(me))}},
+    if(first){first=false;G.controls().autoRotate=false;G.pointOfView({lat:me.lat,lng:me.lng,altitude:0.4/R},2000);toast('UTM '+utmRaw(me))}},
     e=>{gpsW=null;toast(e.code===1?'Permita o acesso à localização nas configurações do navegador':'Não foi possível obter a localização')},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
 });
 
@@ -745,7 +745,7 @@ function ovFly(o){const c=ovGeo(o,o.W/2,o.H/2),p=ovParams(o);G.controls().autoRo
 const wFromS=v=>10*Math.pow(10,v/1000*Math.log10(500000/10)),sFromW=w=>Math.round(Math.log10(w/10)/Math.log10(50000)*1000);
 function ovUI(){const o=ovEd;if(!o)return;const p=ovParams(o);
   $('#oeName').value=o.name;$('#oeOp').value=Math.round(o.op*100);$('#oeOpV').textContent=Math.round(o.op*100)+'%';
-  $('#oeW').value=sFromW(p.wm);$('#oeWV').textContent=fmtKm(p.wm/1000);$('#oeR').value=p.rot.toFixed(1);$('#oeRV').textContent=p.rot.toFixed(1).replace('.',',')+'°';
+  $('#oeW').value=sFromW(p.wm);$('#oeWV').textContent=fmtKm(p.wm/1000);if(document.activeElement!==$('#oeWn'))$('#oeWn').value=Math.round(p.wm);if(document.activeElement!==$('#oeRn'))$('#oeRn').value=p.rot.toFixed(1).replace('.',',');$('#oeR').value=p.rot.toFixed(1);$('#oeRV').textContent=p.rot.toFixed(1).replace('.',',')+'°';
   const c=ovGeo(o,o.W/2,o.H/2);$('#uZone').value=$('#wZone').value=o.zone+UTM.fwd(c.lat,c.lng).band;
   const a=ovAt(o,0,0),b=ovAt(o,o.W,o.H);
   $('#uE1').value=Math.round(a.E);$('#uN1').value=Math.round(a.N);$('#uE2').value=Math.round(b.E);$('#uN2').value=Math.round(b.N);
@@ -755,6 +755,8 @@ const ovUpd=()=>{ovMesh(ovEd);ovSave(ovEd);ovUI()};
 $('#oeName').addEventListener('change',e=>{ovEd.name=e.target.value.trim()||'Imagem';ovSave(ovEd)});
 $('#oeOp').addEventListener('input',e=>{ovEd.op=e.target.value/100;ovEd.mesh.material.opacity=ovEd.op;$('#oeOpV').textContent=e.target.value+'%';ovSave(ovEd)});
 $('#oeW').addEventListener('input',e=>{const p=ovParams(ovEd);ovSetAdj(ovEd,p.E,p.N,wFromS(+e.target.value),p.rot);ovUpd()});
+$('#oeWn').addEventListener('change',e=>{const w=parseFloat(e.target.value.replace(/\./g,'').replace(',','.'));if(!(w>=1&&w<=500000)){toast('Digite a largura em metros, ex.: 380');return}const p=ovParams(ovEd);ovSetAdj(ovEd,p.E,p.N,w,p.rot);ovUpd()});
+$('#oeRn').addEventListener('change',e=>{let r=parseFloat(e.target.value.replace(',','.'));if(!isFinite(r)){toast('Digite o ângulo em graus, ex.: -40');return}r=((r+180)%360+360)%360-180;const p=ovParams(ovEd);ovSetAdj(ovEd,p.E,p.N,p.wm,r);ovUpd()});
 $('#oeR').addEventListener('input',e=>{const p=ovParams(ovEd);ovSetAdj(ovEd,p.E,p.N,p.wm,+e.target.value);ovUpd()});
 $$('.nud button').forEach(b=>b.addEventListener('click',()=>{const [dx,dy]=b.dataset.n.split(',').map(Number),p=ovParams(ovEd),st=p.wm*.02;ovSetAdj(ovEd,p.E+dx*st,p.N+dy*st,p.wm,p.rot);ovUpd()}));
 function ovMoveTo(lat,lng){const p=ovParams(ovEd),u=UTM.fwd(lat,lng,ovEd.zone);ovSetAdj(ovEd,u.E,u.N,p.wm,p.rot);ovUpd()}
@@ -790,6 +792,7 @@ function topoDraw(){
 }
 function camLoop(){topoDraw();const cam=G.camera(),h=cam.position.length()-100,n=Math.min(.05,Math.max(.0005,h*.3));if(Math.abs(cam.near-n)>n*.1){cam.near=n;cam.updateProjectionMatrix()}requestAnimationFrame(camLoop)}
 
+if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
 start().then(()=>{if(!G)return;html();G.controls().minDistance=100.003;camLoop();const w=()=>three()?ovLoad():setTimeout(w,300);w()});
 }
 </script>

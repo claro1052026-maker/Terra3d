@@ -1727,7 +1727,7 @@ window.addEventListener('orientationchange', ()=> setTimeout(setAppHeight, 200))
 const map = L.map('map', {zoomControl:false, attributionControl:false}).setView([-15.78,-47.93], 5);
 L.control.zoom({position:'bottomleft'}).addTo(map);
 const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-  maxZoom:20, minZoom:3
+  maxZoom:20, minZoom:3, crossOrigin:true
 }).addTo(map);
 let currentBase = satLayer;
 let googleLayer = null;
