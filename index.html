@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05070d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Terra 3D">
+<title>Terra 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm instrument for exploring the planet, like a pilot's chart table at night.
+   IDEA: the desktop Earth viewer folded into a phone: globe edge to edge, tools floating on glass.
+   PICTURE: the live 3D globe itself, full screen.
+   COLOUR+TYPE: space black, frosted ink panels, ocean blue for tools, coral for your pins. Figtree.
+   LAYOUT: search on top, tool rail right, status bottom, sheets slide up from the bottom. */
+:root{color-scheme:dark;--bg:#05070d;--glass:rgba(16,20,30,.78);--line:rgba(255,255,255,.12);--ink:#eef2f8;--mute:#9aa6ba;--blue:#6db3ff;--pin:#ff6b57;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.glass{background:var(--glass);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);border:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#globe{position:fixed;inset:0}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,#0d1830,#05070d 60%);z-index:50;transition:opacity .6s}
+#load.off{opacity:0;pointer-events:none}
+#load .b{width:min(260px,70vw);text-align:center}
+#load h1{font-size:34px;line-height:1.05;margin:0 0 6px;font-weight:700}
+#load p{color:var(--mute);margin:0 0 18px;font-size:15px}
+.bar{height:6px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
+</style>
+<div id="load"><div class="b"><h1>Terra 3D</h1><p id="lmsg">Abrindo o mapa…</p></div></div>
+<div id="globe"></div>
+
+<style>
+#top{position:fixed;top:calc(var(--sat) + 10px);left:10px;right:10px;z-index:10;display:flex;gap:8px}
+#sbox{flex:1;display:flex;align-items:center;border-radius:24px;height:48px;padding:0 6px 0 16px}
+#sbox svg{flex:none;opacity:.7}
+#q{flex:1;background:none;border:0;outline:0;height:46px;padding:0 10px;font-size:16px}
+#q::-webkit-search-cancel-button{display:none;-webkit-appearance:none}
+#q::placeholder{color:var(--mute)}
+#qx{width:40px;height:40px;border-radius:20px;display:none;place-items:center;color:var(--mute)}
+#res{position:fixed;top:calc(var(--sat) + 64px);left:10px;right:10px;max-width:560px;max-height:55vh;overflow:auto;border-radius:18px;z-index:11;display:none;padding:6px}
+#res button{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;padding:10px 12px;border-radius:12px;min-height:44px}
+#res button:hover,#res button:focus{background:rgba(255,255,255,.07)}
+#res small{color:var(--mute);font-size:13px}
+#res .none{padding:12px;color:var(--mute)}
+</style>
+<div id="top">
+  <div id="sbox" class="glass" role="search">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Buscar lugar ou UTM" autocomplete="off" aria-label="Buscar">
+    <button id="qx" aria-label="Limpar busca">✕</button>
+  </div>
+</div>
+<div id="res" class="glass" role="listbox"></div>
+
+<style>
+#rail{position:fixed;right:10px;top:calc(var(--sat) + 72px);z-index:9;display:flex;flex-direction:column;gap:8px}
+.rb{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;position:relative}
+.rb svg{width:22px;height:22px}
+.rb.on{background:var(--blue);color:#061224;border-color:transparent}
+.rb .tip{display:none}
+.zoom{border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.zoom button{width:48px;height:46px;font-size:24px;line-height:1}
+.zoom button+button{border-top:1px solid var(--line)}
+@media (min-width:900px){.rb:hover .tip{display:block;position:absolute;right:58px;white-space:nowrap;background:#0c111b;padding:4px 10px;border-radius:8px;font-size:13px}}
+</style>
+<nav id="rail" aria-label="Ferramentas">
+  <button class="rb glass" data-sheet="layers" aria-label="Camadas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg><span class="tip">Camadas</span></button>
+  <button class="rb glass" data-sheet="places" aria-label="Meus lugares"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="tip">Meus lugares</span></button>
+  <button class="rb glass" data-sheet="overlays" aria-label="Minhas imagens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg><span class="tip">Minhas imagens</span></button>
+  <button class="rb glass" id="bMeasure" aria-label="Medir distância"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2m1-5 2 2m1-5 2 2"/></svg><span class="tip">Medir distância</span></button>
+  <button class="rb glass" id="bTour" aria-label="Viagem pelo mundo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span class="tip">Viagem guiada</span></button>
+  <button class="rb glass" id="bLucky" aria-label="Estou com sorte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1" fill="currentColor"/><circle cx="15" cy="15" r="1" fill="currentColor"/><circle cx="15" cy="9" r="1" fill="currentColor"/><circle cx="9" cy="15" r="1" fill="currentColor"/></svg><span class="tip">Estou com sorte</span></button>
+  <button class="rb glass" id="bGps" aria-label="Minha localização"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="tip">Minha localização</span></button>
+  <div class="zoom glass"><button id="zin" aria-label="Aproximar">+</button><button id="zout" aria-label="Afastar">−</button></div>
+  <button class="rb glass" id="bHome" aria-label="Visão inicial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="tip">Visão inicial</span></button>
+</nav>
+
+<style>
+#status{position:fixed;left:10px;bottom:calc(var(--sab) + 10px);z-index:8;border-radius:12px;padding:6px 12px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+#status b{color:var(--ink);font-weight:600}
+#credit{position:fixed;left:12px;right:70px;bottom:calc(var(--sab) + 50px);z-index:8;font-size:11px;color:rgba(255,255,255,.75);text-shadow:0 1px 2px #000;pointer-events:none}
+#mbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 68px);z-index:9;border-radius:16px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:10px;white-space:nowrap}
+#mbar b{font-size:20px;font-variant-numeric:tabular-nums}
+#mbar button{height:36px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.08);font-size:14px}
+#toast{position:fixed;left:50%;bottom:calc(var(--sab) + 60px);transform:translate(-50%,20px);opacity:0;z-index:40;padding:10px 16px;border-radius:12px;font-size:14px;transition:.25s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<div id="credit"></div>
+<div id="status" class="glass"><b id="sCoord">—</b> · <span id="sAlt">—</span></div>
+<div id="mbar" class="glass"><span>Distância</span><b id="mDist">0 km</b><button id="mUndo">Desfazer</button><button id="mEnd">Concluir</button></div>
+<div id="toast" class="glass" role="status"></div>
+
+<style>
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;max-height:72vh;overflow:auto;border-radius:22px 22px 0 0;padding:8px 18px calc(var(--sab) + 18px);transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);border-bottom:0}
+.sheet.on{transform:none}
+@media (min-width:700px){.sheet{left:auto;right:70px;bottom:12px;width:380px;border-radius:22px;max-height:calc(100vh - 110px);border-bottom:1px solid var(--line)}}
+.grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:4px auto 10px}
+.sh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.sh h2{font-size:22px;margin:0;line-height:1.1}
+.x{width:40px;height:40px;border-radius:20px;background:rgba(255,255,255,.08);flex:none}
+.lbl{font-size:13px;color:var(--mute);margin:14px 0 8px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.seg button{border-radius:14px;overflow:hidden;border:2px solid transparent;padding:0;background:#0b0f18;text-align:center;font-size:13px}
+.seg button.on{border-color:var(--blue)}
+.seg i{display:block;height:58px;background-size:cover;background-position:center}
+.seg span{display:block;padding:6px 4px}
+.tg{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 2px;border-bottom:1px solid var(--line);text-align:left}
+.tg:last-child{border-bottom:0}
+.sw{width:44px;height:26px;border-radius:13px;background:rgba(255,255,255,.18);position:relative;flex:none;transition:.2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.tg[aria-pressed=true] .sw{background:var(--blue)}
+.tg[aria-pressed=true] .sw::after{left:21px}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.btn{min-height:46px;border-radius:14px;background:rgba(255,255,255,.08);padding:8px 12px;font-size:15px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:var(--ink);text-align:center}
+.btn.pri{background:var(--blue);color:#061224}
+.btn.full{grid-column:1/-1}
+.kv{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;margin:2px 0}
+.utm{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.25fr);gap:2px 10px;background:rgba(109,179,255,.1);border:1px solid rgba(109,179,255,.3);border-radius:14px;padding:10px 14px;margin:10px 0 6px}
+.utm small{grid-column:1/-1;color:var(--mute);font-size:13px}
+.utm div{display:flex;flex-direction:column}
+.utm span{font-size:12px;color:var(--mute)}
+.utm b{font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kv b{color:var(--ink);font-weight:600}
+#iDesc{margin:8px 0 0;font-size:15px}
+.pl{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:6px 0}
+.pl input{flex:1;background:none;border:0;border-radius:8px;padding:8px 6px;font-size:16px}
+.pl input:focus{background:rgba(255,255,255,.06);outline:0}
+.pl button{width:40px;height:40px;border-radius:12px;flex:none;color:var(--mute)}
+.pl .dot{width:10px;height:10px;border-radius:50%;background:var(--pin);flex:none;margin-left:4px}
+.empty{color:var(--mute);font-size:15px;padding:16px 0}
+textarea{width:100%;height:130px;background:#0b0f18;border:1px solid var(--line);border-radius:12px;color:var(--ink);font:12px/1.4 ui-monospace,monospace;padding:10px;margin-top:10px;display:none}
+.pin{width:26px;height:34px;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.mpt{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--blue);transform:translate(-50%,-50%)}
+.lab{transform:translate(-5px,-50%);display:flex;align-items:center;gap:6px;pointer-events:auto;cursor:pointer;padding:6px 0}
+.lab i{width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.5);flex:none}
+.lab span{font-size:12px;font-weight:600;color:#fff;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8);white-space:nowrap}
+.far .lab span{display:none}.far .lab i{width:7px;height:7px}
+.me{width:20px;height:20px;border-radius:50%;background:#2f8cff;border:3px solid #fff;transform:translate(-50%,-50%);box-shadow:0 0 0 8px rgba(47,140,255,.25)}
+.tap{width:18px;height:18px;border-radius:50%;border:3px solid #fff;transform:translate(-50%,-50%);box-shadow:0 0 0 3px rgba(109,179,255,.6)}
+</style>
+
+<section id="sh-layers" class="sheet glass" aria-label="Camadas">
+  <div class="grab"></div>
+  <div class="sh"><h2>Camadas</h2><button class="x" data-close aria-label="Fechar">✕</button></div>
+  <div class="lbl">Imagem do globo</div>
+  <div class="seg" id="imgSeg" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+    <button data-img="google"><i style="background:linear-gradient(135deg,#2d4a2a,#7a8a5a 50%,#d9c99a)"></i><span>Google Satélite</span></button>
+    <button data-img="esri" class="on"><i style="background:linear-gradient(135deg,#3d5a3a,#8a7b5a 55%,#c9b98a)"></i><span>Satélite detalhado</span></button>
+    <button data-img="eox"><i style="background:linear-gradient(135deg,#1a4a7a,#2f6a3a 55%,#c9b98a)"></i><span>Sentinel-2 (10 m)</span></button>
+    <button data-img="osm"><i style="background:linear-gradient(135deg,#f2efe9,#cfe5c4 50%,#aad3df)"></i><span>Mapa de ruas</span></button>
+    <button data-img="night"><i style="background:radial-gradient(circle at 30% 40%,#ffd27a 0 3px,transparent 4px),radial-gradient(circle at 65% 60%,#ffc35a 0 2px,transparent 3px),#060a14"></i><span>Luzes à noite</span></button>
+  </div>
+  <div id="gInfo" class="hint" style="display:none"></div>
+  <div class="lbl">Exibir</div>
+  <div id="tgl"></div>
+</section>
+
+<section id="sh-info" class="sheet glass" aria-label="Detalhes do local">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="iName">Local</h2><button class="x" data-close aria-label="Fechar">✕</button></div>
+  <div class="kv" id="iSub"></div>
+  <div class="utm"><small>UTM · SIRGAS 2000 / WGS 84</small><div><span>Zona</span><b id="uZ"></b></div><div><span>E</span><b id="uE"></b></div><div><span>N</span><b id="uN"></b></div></div>
+  <div class="kv" id="iDms"></div>
+  <p id="iDesc"></p>
+  <div class="acts">
+    <button class="btn pri" id="iSave">Salvar local</button>
+    <button class="btn" id="iMeasure">Medir daqui</button>
+    <button class="btn" id="iCopy">Copiar UTM</button>
+    <a class="btn" id="iMaps" href="#" target="_blank" rel="noopener">Abrir no Maps</a>
+  </div>
+</section>
+
+<section id="sh-places" class="sheet glass" aria-label="Meus lugares">
+  <div class="grab"></div>
+  <div class="sh"><h2>Meus lugares</h2><button class="x" data-close aria-label="Fechar">✕</button></div>
+  <div id="plist"></div>
+  <div class="acts">
+    <button class="btn" id="kExp">Copiar como KML</button>
+    <label class="btn" for="kImp">Importar KML</label>
+    <input type="file" id="kImp" accept=".kml,.xml,application/vnd.google-earth.kml+xml" hidden>
+  </div>
+  <textarea id="kOut" readonly aria-label="KML"></textarea>
+</section>
+
+<style>
+#rail{max-height:calc(100dvh - var(--sat) - var(--sab) - 130px);overflow-y:auto;scrollbar-width:none}
+.ov{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}
+.ov img{width:52px;height:52px;border-radius:10px;object-fit:cover;flex:none;background:#0b0f18}
+.ov .t{flex:1;display:flex;flex-direction:column}
+.ov .t b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov .t small{color:var(--mute);font-size:13px}
+.ov button{width:40px;height:40px;border-radius:12px;flex:none;color:var(--mute);display:grid;place-items:center}
+.ov button.off{opacity:.4}
+.fld{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.fld span{font-size:13px;color:var(--mute)}
+.fld input[type=text],.fld input[inputmode]{background:#0b0f18;border:1px solid var(--line);border-radius:12px;height:46px;padding:0 12px;font-size:16px;font-variant-numeric:tabular-nums;width:100%}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.rng{display:flex;align-items:center;gap:10px}
+.rng input{flex:1;accent-color:var(--blue);height:32px}
+.rng output{min-width:76px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:#0b0f18;border-radius:14px;padding:4px;margin-top:12px}
+.tabs button{height:40px;border-radius:10px;font-size:14px;color:var(--mute)}
+.tabs button.on{background:rgba(255,255,255,.12);color:var(--ink)}
+.pane{display:none}.pane.on{display:block}
+.hint{font-size:14px;color:var(--mute);margin:10px 0 0}
+.nud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.nud button{height:44px;border-radius:12px;background:rgba(255,255,255,.08);font-size:18px}
+.btn.del{color:#ff8a7a}
+#credit img{height:16px;vertical-align:-3px;margin-right:6px}
+#credit{pointer-events:none}
+.how{margin:10px 0 4px;background:rgba(109,179,255,.08);border:1px solid rgba(109,179,255,.25);border-radius:14px;padding:4px 14px}
+.how summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:15px}
+.how ol{margin:0 0 8px;padding-left:20px;font-size:15px}
+.how li{margin:4px 0}
+.how a{color:var(--blue)}
+.how small{display:block;color:var(--mute);font-size:13px;margin-bottom:10px}
+</style>
+<section id="sh-overlays" class="sheet glass" aria-label="Imagens sobrepostas">
+  <div class="grab"></div>
+  <div class="sh"><h2>Minhas imagens</h2><button class="x" data-close aria-label="Fechar">✕</button></div>
+  <p class="hint" style="margin-top:0">Coloque sobre o mapa uma foto de drone, ortofoto, planta ou mapa (JPG, PNG) ou um arquivo KMZ do Google Earth ou do Copernicus Browser, que já vem posicionado.</p>
+  <details class="how"><summary>Como conseguir imagem de satélite nítida e gratuita</summary><ol>
+  <li>No navegador, abra <a href="https://browser.dataspace.copernicus.eu" target="_blank" rel="noopener">browser.dataspace.copernicus.eu</a> e crie uma conta grátis.</li>
+  <li>Busque “Barreiras”, escolha Sentinel-2 com pouca nuvem e a visualização “True color”.</li>
+  <li>Enquadre a área e toque em <b>Download image</b> › <b>Analytical</b> › formato <b>KMZ/JPG</b>, resolução alta.</li>
+  <li>Aqui, toque em <b>Importar imagem</b> e escolha o arquivo .kmz baixado.</li></ol>
+  <small>Imagem Sentinel-2 com cerca de 10 m por pixel. Crédito: “Modified Copernicus Sentinel data processed in Copernicus Browser”.</small></details>
+  <div id="ovList"></div>
+  <div class="acts"><label class="btn pri full" for="ovFile">Importar imagem</label></div>
+  <input type="file" id="ovFile" accept="image/jpeg,image/png,image/webp,image/gif,.kmz,.kml,application/vnd.google-earth.kmz" hidden>
+</section>
+<section id="sh-ovedit" class="sheet glass" aria-label="Posicionar imagem">
+  <div class="grab"></div>
+  <div class="sh"><h2>Posicionar imagem</h2><button class="x" data-close aria-label="Concluir">✓</button></div>
+  <label class="fld"><span>Nome</span><input type="text" id="oeName"></label>
+  <div class="fld"><span>Transparência</span><div class="rng"><input type="range" id="oeOp" min="10" max="100" value="85"><output id="oeOpV"></output></div></div>
+  <div class="tabs" role="tablist"><button data-p="adj" class="on">Ajustar na tela</button><button data-p="utm">Cantos UTM</button><button data-p="wf">World file</button></div>
+  <div class="pane on" id="p-adj">
+    <p class="hint">Toque no globo para mover o centro da imagem até lá.</p>
+    <div class="fld"><span>Largura no terreno</span><div class="rng"><input type="range" id="oeW" min="0" max="1000" value="500"><output id="oeWV"></output></div></div>
+    <div class="fld"><span>Rotação</span><div class="rng"><input type="range" id="oeR" min="-180" max="180" step="0.5" value="0"><output id="oeRV"></output></div></div>
+    <div class="nud"><button data-n="0,1" aria-label="Mover para o norte">↑</button><button data-n="0,-1" aria-label="Mover para o sul">↓</button><button data-n="-1,0" aria-label="Mover para o oeste">←</button><button data-n="1,0" aria-label="Mover para o leste">→</button></div>
+    <div class="acts"><button class="btn full" id="oeCenter">Trazer para o centro da tela</button></div>
+  </div>
+  <div class="pane" id="p-utm">
+    <p class="hint">Coordenadas dos cantos da imagem (SIRGAS 2000 / WGS 84).</p>
+    <label class="fld"><span>Zona</span><input type="text" id="uZone" value="23L" autocapitalize="characters"></label>
+    <div class="fld"><span>Canto superior esquerdo</span><div class="row2"><input inputmode="decimal" id="uE1" placeholder="E"><input inputmode="decimal" id="uN1" placeholder="N"></div></div>
+    <div class="fld"><span>Canto inferior direito</span><div class="row2"><input inputmode="decimal" id="uE2" placeholder="E"><input inputmode="decimal" id="uN2" placeholder="N"></div></div>
+    <div class="acts"><button class="btn pri full" id="uApply">Aplicar coordenadas</button></div>
+  </div>
+  <div class="pane" id="p-wf">
+    <p class="hint">Se a imagem veio de um GIS ou drone com arquivo de georreferência (.jgw, .pgw, .tfw, .wld), escolha-o aqui. As coordenadas devem estar em UTM, na zona abaixo.</p>
+    <label class="fld"><span>Zona</span><input type="text" id="wZone" value="23L" autocapitalize="characters"></label>
+    <div class="acts"><label class="btn pri full" for="wFile">Escolher world file</label></div>
+    <input type="file" id="wFile" accept=".jgw,.pgw,.tfw,.wld,.jpgw,.pngw,.gfw,.txt" hidden>
+  </div>
+  <div class="acts"><button class="btn" id="oeFly">Ver imagem inteira</button><button class="btn del" id="oeDel">Excluir imagem</button></div>
+</section>
+
+<section id="sh-gkey" class="sheet glass" aria-label="Chave do Google">
+  <div class="grab"></div>
+  <div class="sh"><h2>Imagens do Google</h2><button class="x" data-close aria-label="Fechar">✕</button></div>
+  <p class="hint" style="margin-top:0">Endereço deste app: <b>claro1052026-maker.github.io/Terra3d</b></p>
+  <p class="hint">O Google libera as imagens de satélite pela Map Tiles API, com uma chave sua. São 100 mil blocos de imagem grátis por mês; acima disso o Google cobra no cartão cadastrado.</p>
+  <details class="how" open><summary>Como criar a chave</summary><ol>
+  <li>Entre em <a href="https://console.cloud.google.com/google/maps-apis/start" target="_blank" rel="noopener">console.cloud.google.com</a>, crie um projeto e ative o faturamento (pede cartão).</li>
+  <li>Em <b>APIs e serviços › Biblioteca</b>, ative a <b>Map Tiles API</b>.</li>
+  <li>Em <b>Credenciais</b>, crie uma <b>chave de API</b>. Restrinja a chave à Map Tiles API e ao endereço do seu app (referenciador HTTP: <code>https://claro1052026-maker.github.io/*</code>).</li>
+  <li>Em <b>Cotas</b> da Map Tiles API, limite as solicitações por dia (ex.: 3.000) para nunca passar do grátis.</li>
+  <li>Cole a chave abaixo.</li></ol></details>
+  <label class="fld"><span>Chave de API</span><input type="text" id="gKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…"></label>
+  <label class="fld"><span>Limite mensal neste aparelho (blocos)</span><input inputmode="numeric" id="gMax" value="90000"></label>
+  <div class="acts"><button class="btn pri" id="gSave">Salvar e usar</button><button class="btn" id="gDel">Apagar chave</button></div>
+</section>
+<section id="sh-tour" class="sheet glass" aria-label="Viagem guiada">
+  <div class="grab"></div>
+  <div class="sh"><h2 id="tName"></h2><button class="x" data-close aria-label="Encerrar viagem">✕</button></div>
+  <div class="kv" id="tSub"></div>
+  <p id="tDesc" style="margin:8px 0 0"></p>
+  <div class="acts">
+    <button class="btn" id="tPrev">‹ Anterior</button>
+    <button class="btn pri" id="tNext">Próximo ›</button>
+    <button class="btn full" id="tPlay">Pausar</button>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/globe.gl@2.45.3/dist/globe.gl.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/dist/d3-geo.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R=6371;
+const UTM=(()=>{const a=6378137,f=1/298.257223563,k0=.9996,e2=f*(2-f),ep2=e2/(1-e2),e4=e2*e2,e6=e4*e2,r=Math.PI/180;
+const BAND='CDEFGHJKLMNPQRSTUVWXX';
+function fwd(lat,lng,zone){zone=zone||Math.min(60,Math.floor((lng+180)/6)+1);const l0=((zone-1)*6-180+3)*r,p=lat*r,s=Math.sin(p),c=Math.cos(p),t=Math.tan(p);
+const N=a/Math.sqrt(1-e2*s*s),T=t*t,C=ep2*c*c,A=c*(lng*r-l0);
+const M=a*((1-e2/4-3*e4/64-5*e6/256)*p-(3*e2/8+3*e4/32+45*e6/1024)*Math.sin(2*p)+(15*e4/256+45*e6/1024)*Math.sin(4*p)-(35*e6/3072)*Math.sin(6*p));
+const E=k0*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep2)*A**5/120)+5e5;
+let Nn=k0*(M+N*t*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep2)*A**6/720));if(lat<0)Nn+=1e7;
+return {zone,band:BAND[Math.max(0,Math.min(20,Math.floor((lat+80)/8)))],E,N:Nn,south:lat<0}}
+function inv(zone,south,E,Nn){const x=E-5e5,y=south?Nn-1e7:Nn,l0=((zone-1)*6-180+3)*r,M=y/k0,mu=M/(a*(1-e2/4-3*e4/64-5*e6/256)),e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
+const p1=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1*e1/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu)+(1097*e1**4/512)*Math.sin(8*mu);
+const s=Math.sin(p1),c=Math.cos(p1),t=Math.tan(p1),N1=a/Math.sqrt(1-e2*s*s),T1=t*t,C1=ep2*c*c,R1=a*(1-e2)/(1-e2*s*s)**1.5,D=x/(N1*k0);
+const lat=p1-(N1*t/R1)*(D*D/2-(5+3*T1+10*C1-4*C1*C1-9*ep2)*D**4/24+(61+90*T1+298*C1+45*T1*T1-252*ep2-3*C1*C1)*D**6/720);
+const lng=l0+(D-(1+2*T1+C1)*D**3/6+(5-2*C1+28*T1-3*C1*C1+8*ep2+24*T1*T1)*D**5/120)/c;return {lat:lat/r,lng:lng/r}}
+return {fwd,inv}})();
+const fmtN=v=>Math.round(v).toLocaleString('pt-BR');
+const utmStr=p=>{const u=UTM.fwd(p.lat,p.lng);return `${u.zone}${u.band}  ${fmtN(u.E)} E  ${fmtN(u.N)} N`};
+const utmRaw=p=>{const u=UTM.fwd(p.lat,p.lng);return `${u.zone}${u.band} ${Math.round(u.E)} ${Math.round(u.N)}`};
+const HOME={lat:-12.1528,lng:-44.99,altitude:.012};
+
+// Lugares em destaque: [nome, região, lat, lng, descrição]
+const PLACES=[
+["Barreiras","Oeste da Bahia, Brasil",-12.1528,-44.99,"Maior cidade do oeste baiano, às margens do Rio Grande, na BR-242. Rio de Ondas, Cachoeira do Acaba Vida e do Redondo ficam no município."],
+["Luís Eduardo Magalhães","Oeste da Bahia, Brasil",-12.0956,-45.7866,"Polo do agronegócio do cerrado baiano, a cerca de 90 km de Barreiras."],
+["São Desidério","Oeste da Bahia, Brasil",-12.3633,-44.9733,"Município vizinho, conhecido pelas grutas e pela Lagoa Azul."],
+["Cristo Redentor","Rio de Janeiro, Brasil",-22.9519,-43.2105,"Estátua art déco de 30 m no alto do Corcovado, sobre a Floresta da Tijuca."],
+["Pelourinho","Salvador, Bahia, Brasil",-12.9714,-38.5124,"Centro histórico colonial, Patrimônio Mundial da UNESCO, com casarões coloridos."],
+["Cataratas do Iguaçu","Paraná, Brasil / Argentina",-25.6953,-54.4367,"Conjunto de cerca de 275 quedas d'água na fronteira com a Argentina."],
+["Lençóis Maranhenses","Maranhão, Brasil",-2.4833,-43.1167,"Dunas brancas com lagoas de água da chuva entre elas."],
+["Fernando de Noronha","Pernambuco, Brasil",-3.8547,-32.4247,"Arquipélago vulcânico no Atlântico, refúgio de golfinhos e tartarugas."],
+["Chapada Diamantina","Bahia, Brasil",-12.4580,-41.4290,"Planaltos, cânions e cachoeiras como a Fumaça e o Poço Azul."],
+["Morro de São Paulo","Bahia, Brasil",-13.3770,-38.9130,"Vila na Ilha de Tinharé, sem carros, com praias numeradas."],
+["Brasília","Distrito Federal, Brasil",-15.7998,-47.8645,"Capital planejada por Lúcio Costa e Oscar Niemeyer, em forma de avião."],
+["Encontro das Águas","Manaus, Amazonas, Brasil",-3.1366,-59.9016,"Os rios Negro e Solimões correm lado a lado sem se misturar."],
+["Pantanal","Mato Grosso do Sul, Brasil",-18.9900,-56.6500,"Maior planície alagável do planeta, rica em fauna."],
+["Pão de Açúcar","Rio de Janeiro, Brasil",-22.9486,-43.1566,"Morro de granito na entrada da Baía de Guanabara, com bondinho."],
+["São Paulo","São Paulo, Brasil",-23.5505,-46.6333,"Maior cidade do hemisfério sul."],
+["Machu Picchu","Cusco, Peru",-13.1631,-72.5450,"Cidadela inca do século XV nos Andes."],
+["Salar de Uyuni","Potosí, Bolívia",-20.1338,-67.4891,"Maior deserto de sal do mundo, vira espelho na estação chuvosa."],
+["Torres del Paine","Patagônia, Chile",-50.9423,-73.4068,"Torres de granito sobre lagos glaciais."],
+["Glaciar Perito Moreno","Santa Cruz, Argentina",-50.4967,-73.1377,"Geleira que avança sobre o Lago Argentino."],
+["Ilha de Páscoa","Chile",-27.1127,-109.3497,"Os moais de pedra do povo rapa nui."],
+["Galápagos","Equador",-0.9538,-90.9656,"Ilhas vulcânicas que inspiraram Darwin."],
+["Chichén Itzá","Iucatã, México",20.6843,-88.5678,"Cidade maia com a pirâmide de Kukulcán."],
+["Grand Canyon","Arizona, EUA",36.1069,-112.1129,"Cânion de 1,6 km de profundidade escavado pelo Rio Colorado."],
+["Nova York","EUA",40.7580,-73.9855,"Manhattan, Times Square e o Central Park."],
+["Estátua da Liberdade","Nova York, EUA",40.6892,-74.0445,"Presente da França inaugurado em 1886."],
+["Golden Gate","São Francisco, EUA",37.8199,-122.4783,"Ponte pênsil de 1937 na entrada da baía."],
+["Yellowstone","Wyoming, EUA",44.4280,-110.5885,"Primeiro parque nacional do mundo, com gêiseres e fontes termais."],
+["Cataratas do Niágara","Canadá / EUA",43.0962,-79.0377,"Três quedas na fronteira entre Ontário e Nova York."],
+["Banff","Alberta, Canadá",51.4968,-115.9281,"Lagos turquesa nas Montanhas Rochosas."],
+["Havana","Cuba",23.1136,-82.3666,"Centro histórico e o Malecón."],
+["Torre Eiffel","Paris, França",48.8584,2.2945,"Torre de ferro de 330 m construída para a Exposição de 1889."],
+["Coliseu","Roma, Itália",41.8902,12.4922,"Anfiteatro romano do século I."],
+["Veneza","Itália",45.4408,12.3155,"Cidade de canais sobre 118 ilhas."],
+["Sagrada Família","Barcelona, Espanha",41.4036,2.1744,"Basílica de Gaudí, em obras desde 1882."],
+["Lisboa","Portugal",38.7223,-9.1393,"Cidade das sete colinas, à beira do Tejo."],
+["Big Ben","Londres, Reino Unido",51.5007,-0.1246,"Torre do relógio do Palácio de Westminster."],
+["Stonehenge","Inglaterra, Reino Unido",51.1789,-1.8262,"Círculo de pedras pré-histórico."],
+["Acrópole","Atenas, Grécia",37.9715,23.7257,"O Partenon no alto da cidade antiga."],
+["Santorini","Grécia",36.3932,25.4615,"Caldeira vulcânica com vilas brancas."],
+["Matterhorn","Suíça / Itália",45.9763,7.6586,"Pico piramidal de 4.478 m nos Alpes."],
+["Fiordes da Noruega","Geirangerfjord, Noruega",62.1049,7.0940,"Fiorde estreito com cachoeiras nas encostas."],
+["Islândia — Jökulsárlón","Islândia",64.0784,-16.2306,"Lagoa glacial cheia de icebergs."],
+["Kremlin e Praça Vermelha","Moscou, Rússia",55.7539,37.6208,"Coração político e histórico da Rússia."],
+["Istambul","Turquia",41.0086,28.9802,"Santa Sofia, entre a Europa e a Ásia."],
+["Capadócia","Turquia",38.6431,34.8289,"Chaminés de fada e cidades subterrâneas."],
+["Pirâmides de Gizé","Egito",29.9792,31.1342,"Única das sete maravilhas antigas ainda de pé."],
+["Petra","Jordânia",30.3285,35.4444,"Cidade nabateia esculpida na rocha rosada."],
+["Jerusalém","Israel / Palestina",31.7767,35.2345,"Cidade Velha, sagrada para três religiões."],
+["Burj Khalifa","Dubai, Emirados Árabes",25.1972,55.2744,"Prédio mais alto do mundo, com 828 m."],
+["Meca","Arábia Saudita",21.4225,39.8262,"A Grande Mesquita e a Caaba."],
+["Serengeti","Tanzânia",-2.3333,34.8333,"Savana da grande migração de gnus."],
+["Kilimanjaro","Tanzânia",-3.0674,37.3556,"Ponto mais alto da África, 5.895 m."],
+["Cataratas Vitória","Zâmbia / Zimbábue",-17.9243,25.8572,"Cortina de água de 1,7 km no Rio Zambeze."],
+["Cidade do Cabo","África do Sul",-33.9249,18.4241,"Aos pés da Montanha da Mesa."],
+["Deserto do Saara","Argélia",23.4162,25.6628,"Maior deserto quente do mundo."],
+["Madagascar — Avenida dos Baobás","Madagascar",-20.2508,44.4186,"Baobás centenários à beira de uma estrada de terra."],
+["Taj Mahal","Agra, Índia",27.1751,78.0421,"Mausoléu de mármore branco do século XVII."],
+["Monte Everest","Nepal / China",27.9881,86.9250,"Pico mais alto da Terra, 8.849 m."],
+["Grande Muralha","Mutianyu, China",40.4319,116.5704,"Muralhas que somam mais de 20 mil km."],
+["Cidade Proibida","Pequim, China",39.9163,116.3972,"Palácio imperial das dinastias Ming e Qing."],
+["Hong Kong","China",22.2783,114.1747,"Arranha-céus entre montanhas e o porto Victoria."],
+["Monte Fuji","Japão",35.3606,138.7274,"Vulcão sagrado de 3.776 m."],
+["Tóquio — Shibuya","Japão",35.6595,139.7005,"O cruzamento de pedestres mais movimentado do mundo."],
+["Quioto","Japão",35.0116,135.7681,"Templos, santuários e o bairro de Gion."],
+["Angkor Wat","Camboja",13.4125,103.8670,"Maior monumento religioso do mundo."],
+["Baía de Ha Long","Vietnã",20.9101,107.1839,"Milhares de ilhas de calcário no mar."],
+["Bali","Indonésia",-8.3405,115.0920,"Terraços de arroz e templos hindus."],
+["Singapura","Singapura",1.2834,103.8607,"Marina Bay e os Jardins da Baía."],
+["Ópera de Sydney","Austrália",-33.8568,151.2153,"Ícone de cascas brancas no porto."],
+["Uluru","Território do Norte, Austrália",-25.3444,131.0369,"Monólito de arenito sagrado para os aborígenes."],
+["Grande Barreira de Coral","Queensland, Austrália",-18.2871,147.6992,"Maior sistema de recifes de coral do planeta."],
+["Milford Sound","Nova Zelândia",-44.6414,167.8974,"Fiorde de paredes verticais e cachoeiras."],
+["Bora Bora","Polinésia Francesa",-16.5004,-151.7415,"Laguna turquesa ao redor de um vulcão extinto."],
+["Havaí — Kilauea","Havaí, EUA",19.4069,-155.2834,"Um dos vulcões mais ativos do mundo."],
+["Antártida — Polo Sul","Antártida",-89.9999,0,"Estação Amundsen-Scott no ponto mais ao sul da Terra."],
+["Polo Norte","Oceano Ártico",89.9999,0,"Gelo marinho flutuante sobre o oceano."]
+].map(([n,r,lat,lng,d])=>({n,r,lat,lng,d}));
+const TOUR=["Cristo Redentor","Cataratas do Iguaçu","Machu Picchu","Grand Canyon","Torre Eiffel","Coliseu","Pirâmides de Gizé","Petra","Taj Mahal","Monte Everest","Grande Muralha","Monte Fuji","Ópera de Sydney","Pelourinho","Barreiras"].map(n=>PLACES.find(p=>p.n===n));
+
+// ---------- util ----------
+const toast=(m)=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const fmtKm=k=>k<1?Math.round(k*1000)+' m':k<100?k.toFixed(1).replace('.',',')+' km':Math.round(k).toLocaleString('pt-BR')+' km';
+const dms=(v,p,n)=>{const a=Math.abs(v),d=Math.floor(a),m=Math.floor((a-d)*60),s=((a-d-m/60)*3600).toFixed(1);return `${d}°${m}′${s}″${v>=0?p:n}`};
+const hav=(a,b)=>{const r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r,h=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(h)))};
+const gc=(a,b)=>{const n=Math.max(2,Math.ceil(hav(a,b)/150));return Array.from({length:n+1},(_,i)=>{const [lng,lat]=d3.geoInterpolate([a.lng,a.lat],[b.lng,b.lat])(i/n);return {lat,lng}})};
+const pinSvg=c=>`<svg viewBox="0 0 26 34" width="26" height="34"><path d="M13 33S2 21 2 12.5a11 11 0 0 1 22 0C24 21 13 33 13 33z" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="13" cy="12.5" r="4" fill="#fff"/></svg>`;
+
+// ---------- carregamento com progresso ----------
+const CDN='https://cdn.jsdelivr.net/npm/three-globe@2.45.7/example/img/';
+const IMG={
+  esri:{tile:(x,y,l)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${l}/${y}/${x}`,max:19,cr:'Imagens © Esri, Maxar, Earthstar Geographics e comunidade de usuários GIS'},
+  eox:{tile:(x,y,l)=>`https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/${l}/${y}/${x}.jpg`,max:16,cr:'Sentinel-2 cloudless 2024 – cloudless.eox.at por EOX IT Services GmbH (contém dados Copernicus Sentinel modificados 2024)'},
+  osm:{tile:(x,y,l)=>`https://tile.openstreetmap.org/${l}/${x}/${y}.png`,max:19,cr:'© colaboradores do OpenStreetMap'},
+  night:{img:CDN+'earth-night.jpg',cr:'Luzes noturnas: NASA'}};
+const GK={get key(){return store.get('terra3d.gkey','')},get max(){return store.get('terra3d.gmax',90000)},
+  count(){const m=new Date().toISOString().slice(0,7),c=store.get('terra3d.gcount',{m,n:0});return c.m===m?c:{m,n:0}},
+  bump(){const c=this.count();c.n++;if(c.n%25===0)store.set('terra3d.gcount',c);else this._c=c;return c.n}};
+let gSess=null,gCopy='',gN=GK.count().n;
+async function gSession(){
+  const k=GK.key;if(!k)throw new Error('sem chave');
+  const c=store.get('terra3d.gsess',null);if(c&&c.key===k&&c.expiry*1000>Date.now()+864e5)return c.session;
+  const r=await fetch('https://tile.googleapis.com/v1/createSession?key='+encodeURIComponent(k),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mapType:'satellite',language:'pt-BR',region:'BR'})});
+  const j=await r.json();if(!r.ok||!j.session)throw new Error((j.error&&j.error.message)||'Falha ao criar sessão');
+  store.set('terra3d.gsess',{key:k,session:j.session,expiry:+j.expiry});return j.session;
+}
+IMG.google={tile:(x,y,l)=>{gN++;if(gN%25===0){const m=new Date().toISOString().slice(0,7);store.set('terra3d.gcount',{m,n:gN})}
+  if(gN>GK.max){setTimeout(()=>{if(S.img==='google'){S.img='esri';save();setImg('esri');marks();toast('Limite mensal do Google atingido: voltei para Esri')}},0);return ''}
+  return `https://tile.googleapis.com/v1/2dtiles/${l}/${x}/${y}?session=${gSess}&key=${encodeURIComponent(GK.key)}`},max:21,cr:''};
+function gCredit(){$('#credit').innerHTML='<img src="https://assets.ion.cesium.com/google-credit.png" alt="Google Maps"><span></span>';$('#credit span').textContent=gCopy||'Imagens © Google'}
+let gVT;function gViewport(){clearTimeout(gVT);gVT=setTimeout(async()=>{if(S.img!=='google'||!gSess)return;const p=G.pointOfView(),h=p.altitude*R,d=Math.min(80,h/111*1.2),z=Math.max(0,Math.min(21,Math.round(Math.log2(40075/Math.max(.05,h*1.4)))));
+  try{const u=`https://tile.googleapis.com/tile/v1/viewport?session=${gSess}&key=${encodeURIComponent(GK.key)}&zoom=${z}&north=${Math.min(89,p.lat+d)}&south=${Math.max(-89,p.lat-d)}&east=${Math.min(179.9,p.lng+d)}&west=${Math.max(-179.9,p.lng-d)}`;const j=await (await fetch(u)).json();if(j.copyright){gCopy=j.copyright;gCredit()}}catch(e){}},1200)}
+function marks(){$$('#imgSeg button').forEach(x=>x.classList.toggle('on',x.dataset.img===S.img));const gi=$('#gInfo');gi.style.display=S.img==='google'?'block':'none';gi.textContent=`Google: ${Math.min(gN,GK.max).toLocaleString('pt-BR')} de ${GK.max.toLocaleString('pt-BR')} blocos usados este mês neste aparelho.`}
+async function useGoogle(){
+  if(!GK.key){$('#gKey').value='';$('#gMax').value=GK.max;sheet('gkey');return false}
+  toast('Conectando ao Google…');
+  try{gSess=await gSession()}catch(e){toast('Google recusou: '+String(e.message).slice(0,80));return false}
+  S.img='google';save();setImg('google');marks();gViewport();return true;
+}
+$('#gSave').addEventListener('click',async()=>{const k=$('#gKey').value.trim(),m=parseInt($('#gMax').value.replace(/\D/g,''))||90000;if(!/^AIza[\w-]{20,}$/.test(k)){toast('Essa chave não parece válida (começa com AIza)');return}
+  store.set('terra3d.gkey',k);store.set('terra3d.gmax',m);store.set('terra3d.gsess',null);if(await useGoogle())close()});
+$('#gDel').addEventListener('click',()=>{store.set('terra3d.gkey','');store.set('terra3d.gsess',null);gSess=null;$('#gKey').value='';if(S.img==='google'){S.img='esri';save();setImg('esri');marks()}toast('Chave apagada deste aparelho')});
+function setImg(k){if(k==='google'&&!gSess)k='esri';const c=IMG[k]||IMG.esri;if(c.tile){G.globeTileEngineClearCache();G.globeTileEngineMaxLevel(c.max).globeTileEngineUrl(c.tile)}else{G.globeTileEngineUrl(null);G.globeImageUrl(c.img)}if(k==='google')gCredit();else $('#credit').textContent=c.cr}
+
+// ---------- estado ----------
+const S=store.get('terra3d.web1',{img:'esri',borders:false,labels:true,atmo:true,grid:true,stars:true,spin:false});
+let pins=store.get('terra3d.pins',[]);
+let me=null,gpsW=null,measure=null, tapMark=null, cur=null, countries=[], tourI=0, tourTimer=null;
+const save=()=>{store.set('terra3d.web1',S);store.set('terra3d.pins',pins)};
+
+let G;
+async function start(){
+  if(!window.Globe){$('#lmsg').textContent='Sem internet. Conecte-se e recarregue.';return}
+  build();
+  setTimeout(()=>$('#load').classList.add('off'),900);
+  fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json').then(r=>r.json()).then(topo=>{countries=topojson.feature(topo,topo.objects.countries).features;G.polygonsData(S.borders?countries:[])}).catch(()=>{});
+}
+
+function build(){
+  G=new Globe($('#globe'),{rendererConfig:{antialias:true,alpha:false}})
+    .width(innerWidth).height(innerHeight)
+    .backgroundColor('#05070d')
+    .atmosphereColor('#7fb8ff').atmosphereAltitude(.18)
+    .polygonCapColor(()=>'rgba(0,0,0,0)').polygonSideColor(()=>'rgba(0,0,0,0)')
+    .polygonStrokeColor(d=>d===cur?'#ffe27a':'rgba(255,255,255,.55)').polygonAltitude(d=>d===cur?.006:.003)
+    .polygonsTransitionDuration(0)
+    .onPolygonClick((p,ev,c)=>tap(c,p))
+    .onGlobeClick((c)=>tap(c,null))
+    .pathPoints('pts').pathPointLat('lat').pathPointLng('lng').pathPointAlt(d=>d.alt||0)
+    .pathColor(d=>d.c).pathStroke(d=>d.w||null).pathTransitionDuration(0)
+    .htmlLat('lat').htmlLng('lng').htmlAltitude(0).htmlElement(d=>d.el)
+    .onZoom(status);
+  const m=G.globeMaterial();m.shininess=8;
+  G.controls().autoRotateSpeed=.45;
+  G.controls().zoomSpeed=1.2;
+  G.pointOfView({lat:-12,lng:-45,altitude:2.6});
+  setTimeout(()=>G.pointOfView(HOME,2200),200);
+  addEventListener('resize',()=>G.width(innerWidth).height(innerHeight));
+  apply();status(G.pointOfView());
+}
+
+// ---------- camadas ----------
+const TOG=[['borders','Fronteiras dos países'],['labels','Rótulos de lugares'],['atmo','Atmosfera'],['grid','Grade das zonas UTM'],['stars','Céu estrelado'],['spin','Rotação automática']];
+$('#tgl').innerHTML=TOG.map(([k,l])=>`<button class="tg" data-k="${k}" aria-pressed="${!!S[k]}"><span>${l}</span><i class="sw"></i></button>`).join('');
+$('#tgl').addEventListener('click',e=>{const b=e.target.closest('.tg');if(!b)return;S[b.dataset.k]=!S[b.dataset.k];b.setAttribute('aria-pressed',S[b.dataset.k]);apply();save()});
+$('#imgSeg').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.img==='google'){await useGoogle();return}S.img=b.dataset.img;save();setImg(S.img);marks()});
+
+const grid=(()=>{const a=[];for(let lng=-180;lng<180;lng+=6){const z=lng===-48||lng===-42;a.push({pts:Array.from({length:83},(_,i)=>({lat:-80+i*2,lng})),c:z?'rgba(255,226,122,.85)':'rgba(255,255,255,.25)',w:z?.25:.12})}for(let lat=-80;lat<=84;lat+=8){const l=lat===80?84:lat;a.push({pts:Array.from({length:121},(_,i)=>({lat:l,lng:-180+i*3})),c:l?'rgba(255,255,255,.25)':'rgba(255,226,122,.6)',w:l?.12:.2})}return a})();
+
+async function apply(){
+  if(!G)return;
+  if(!apply.done){apply.done=1;if(S.img==='google'){setImg('esri');useGoogle()}else setImg(S.img);marks()}
+  G.polygonsData(S.borders?countries:[]);
+  html();
+  G.showAtmosphere(S.atmo);
+  G.backgroundImageUrl(S.stars?CDN+'night-sky.png':null);
+  G.controls().autoRotate=S.spin;
+  paths();
+}
+function paths(){
+  const a=S.grid?[...grid]:[];
+  if(measure)for(let i=1;i<measure.length;i++)a.push({pts:gc(measure[i-1],measure[i]),c:'#6db3ff',w:.5,alt:.002});
+  G.pathsData(a);
+}
+function html(){
+  const els=S.labels?PLACES.map(p=>{if(!p.el){p.el=document.createElement('div');p.el.className='lab';p.el.innerHTML='<i></i><span></span>';p.el.lastChild.textContent=p.n;p.el.addEventListener('click',ev=>{ev.stopPropagation();openPlace(p)})}return {lat:p.lat,lng:p.lng,el:p.el}}):[];
+  els.push(...pins.map(p=>{if(!p.el){p.el=document.createElement('div');p.el.className='pin';p.el.innerHTML=pinSvg('#ff6b57');p.el.title=p.n;p.el.addEventListener('click',ev=>{ev.stopPropagation();openPlace(p,true)})}return {lat:p.lat,lng:p.lng,el:p.el}}));
+  if(measure)measure.forEach(m=>{const el=document.createElement('div');el.className='mpt';els.push({lat:m.lat,lng:m.lng,el})});
+  if(tapMark){const el=document.createElement('div');el.className='tap';els.push({...tapMark,el})}
+  if(me){if(!me.el){me.el=document.createElement('div');me.el.className='me';me.el.style.pointerEvents='auto';me.el.addEventListener('click',ev=>{ev.stopPropagation();info({n:'Você está aqui',r:`Precisão de ${fmtKm(me.acc/1000)}`,lat:me.lat,lng:me.lng,d:''})})}els.push({lat:me.lat,lng:me.lng,el:me.el})}
+  G.htmlElementsData(els);
+}
+
+// ---------- status ----------
+function status(p){gViewport();$('#sCoord').textContent=utmStr(p);document.body.classList.toggle('far',p.altitude>.9);$('#sAlt').textContent=fmtKm(p.altitude*R)}
+
+// ---------- folhas ----------
+function sheet(id){if(id!=='ovedit')ovEd=null;$$('.sheet').forEach(s=>s.classList.toggle('on',s.id==='sh-'+id));if(id!=='tour')stopTour(true);if(id!=='info'&&tapMark){tapMark=null;html()};$$('.rb[data-sheet]').forEach(b=>b.classList.toggle('on',b.dataset.sheet===id))}
+const close=()=>sheet(null);
+$$('[data-close]').forEach(b=>b.addEventListener('click',close));
+$$('.rb[data-sheet]').forEach(b=>b.addEventListener('click',()=>{const on=b.classList.contains('on');if(b.dataset.sheet==='places')renderPins();if(b.dataset.sheet==='overlays')ovList();sheet(on?null:b.dataset.sheet)}));
+// arrastar para baixo fecha
+$$('.sheet').forEach(s=>{let y0=null;s.addEventListener('touchstart',e=>{y0=s.scrollTop<=0?e.touches[0].clientY:null},{passive:true});s.addEventListener('touchend',e=>{if(y0!==null&&e.changedTouches[0].clientY-y0>70)close();y0=null})});
+
+// ---------- toque no globo ----------
+let lastTap=0;
+function tap(c,poly){
+  if(!c)return;
+  const now=Date.now();
+  if(now-lastTap<320&&!measure){const a=G.pointOfView().altitude;G.pointOfView({lat:c.lat,lng:c.lng,altitude:Math.max(.02,a/2.5)},700);lastTap=0;return}
+  lastTap=now;
+  if(ovEd){ovMoveTo(c.lat,c.lng);return}
+  if(measure){measure.push({lat:c.lat,lng:c.lng});mUpdate();return}
+  const country=poly||countries.find(f=>d3.geoContains(f,[c.lng,c.lat]));
+  cur=country||null;G.polygonsData(S.borders?countries:[]);
+  info({n:country?(country.properties.name==='Brazil'?'Brasil':country.properties.name):'Oceano / sem país',r:'',lat:c.lat,lng:c.lng,d:''});
+  tapMark={lat:c.lat,lng:c.lng};html();
+}
+function info(p,saved){
+  $('#iName').textContent=p.n;
+  const near=PLACES.map(x=>({x,d:hav(p,x)})).sort((a,b)=>a.d-b.d)[0];
+  $('#iSub').textContent=p.r||(near&&near.d<300&&near.d>0.5?`A ${fmtKm(near.d)} de ${near.x.n}`:'');
+  const u=UTM.fwd(p.lat,p.lng);$('#uZ').textContent=u.zone+u.band;$('#uE').textContent=fmtN(u.E)+' m';$('#uN').textContent=fmtN(u.N)+' m';
+  $('#iDms').textContent=`Geográficas: ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
+  $('#iDesc').textContent=p.d||'';
+  $('#iMaps').href=`https://www.google.com/maps/@${p.lat.toFixed(6)},${p.lng.toFixed(6)},14z`;
+  $('#iSave').textContent=saved?'Remover dos meus lugares':'Salvar local';
+  info.p=p;info.saved=saved;
+  sheet('info');
+}
+function openPlace(p,saved){cur=null;G.polygonsData(S.borders?countries:[]);fly(p,p.alt||.25);info(p,saved);tapMark=saved?null:{lat:p.lat,lng:p.lng};html()}
+function fly(p,alt){G.controls().autoRotate=false;S.spin&&setTimeout(()=>G.controls().autoRotate=S.spin,4000);G.pointOfView({lat:p.lat,lng:p.lng,altitude:alt},1800)}
+
+$('#iSave').addEventListener('click',()=>{
+  const p=info.p;
+  if(info.saved){pins=pins.filter(x=>x!==p);toast('Removido');close()}
+  else{const np={n:p.n,lat:p.lat,lng:p.lng,r:p.r||'',d:p.d||''};pins.push(np);info.p=np;info.saved=true;$('#iSave').textContent='Remover dos meus lugares';tapMark=null;toast('Salvo em Meus lugares')}
+  save();html();
+});
+$('#iCopy').addEventListener('click',async()=>{const t=utmRaw(info.p);try{await navigator.clipboard.writeText(t);toast('UTM copiado: '+t)}catch(e){toast(t)}});
+$('#iMeasure').addEventListener('click',()=>{startMeasure();measure.push({lat:info.p.lat,lng:info.p.lng});mUpdate()});
+
+// ---------- minha localização ----------
+$('#bGps').addEventListener('click',()=>{
+  if(!navigator.geolocation){toast('Localização indisponível neste navegador');return}
+  if(gpsW!==null&&me){G.pointOfView({lat:me.lat,lng:me.lng,altitude:.0008},1500);return}
+  toast('Buscando sua localização…');let first=true;
+  gpsW=navigator.geolocation.watchPosition(p=>{const el=me&&me.el;me={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,el};html();$('#bGps').classList.add('on');
+    if(first){first=false;G.controls().autoRotate=false;G.pointOfView({lat:me.lat,lng:me.lng,altitude:.0008},2000);toast('UTM '+utmRaw(me))}},
+    e=>{gpsW=null;toast(e.code===1?'Permita o acesso à localização nas configurações do navegador':'Não foi possível obter a localização')},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+});
+
+// ---------- medir ----------
+function startMeasure(){close();measure=[];$('#bMeasure').classList.add('on');$('#mbar').style.display='flex';G.controls().autoRotate=false;toast('Toque no globo para marcar pontos');mUpdate()}
+function endMeasure(){measure=null;$('#bMeasure').classList.remove('on');$('#mbar').style.display='none';G.controls().autoRotate=S.spin;paths();html()}
+function mUpdate(){let d=0;for(let i=1;i<measure.length;i++)d+=hav(measure[i-1],measure[i]);$('#mDist').textContent=fmtKm(d);paths();html()}
+$('#bMeasure').addEventListener('click',()=>measure?endMeasure():startMeasure());
+$('#mUndo').addEventListener('click',()=>{measure.pop();mUpdate()});
+$('#mEnd').addEventListener('click',endMeasure);
+
+// ---------- busca ----------
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+function search(){
+  const q=$('#q').value.trim(),box=$('#res');$('#qx').style.display=q?'grid':'none';
+  if(!q){box.style.display='none';return}
+  const m=q.match(/^(-?\d{1,3}(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d+(?:[.,]\d+)?)$/);
+  let items=[];
+  const um=q.replace(/m/gi,'').match(/^(?:(\d{1,2})\s*([c-x])?\s+)?(\d{6}(?:[.,]\d+)?)\s*e?[\s,;]+(\d{7}(?:[.,]\d+)?)\s*n?$/i);
+  if(um){const z=+(um[1]||23),b=(um[2]||'L').toUpperCase(),E=+um[3].replace(',','.'),N=+um[4].replace(',','.');if(z>=1&&z<=60){const g=UTM.inv(z,b<'N',E,N);items.push({t:'coord',n:`UTM ${z}${b} ${fmtN(E)} E ${fmtN(N)} N`,r:um[1]?'Coordenadas UTM':'Coordenadas UTM (zona 23L, Barreiras)',lat:g.lat,lng:g.lng})}}
+  if(m){const lat=+m[1].replace(',','.'),lng=+m[2].replace(',','.');if(Math.abs(lat)<=90&&Math.abs(lng)<=180)items.push({t:'coord',n:`Ir para ${lat}, ${lng}`,r:'Coordenadas',lat,lng})}
+  const k=norm(q);
+  items.push(...PLACES.filter(p=>norm(p.n+' '+p.r).includes(k)).slice(0,8).map(p=>({t:'place',p,n:p.n,r:p.r})));
+  items.push(...countries.filter(c=>norm(c.properties.name).includes(k)).slice(0,6).map(c=>({t:'country',c,n:c.properties.name,r:'País'})));
+  items.push(...pins.filter(p=>norm(p.n).includes(k)).slice(0,4).map(p=>({t:'pin',p,n:p.n,r:'Meus lugares'})));
+  search.items=items;
+  box.innerHTML=items.length?items.map((it,i)=>`<button data-i="${i}" role="option"><span>${esc(it.n)}</span><small>${esc(it.r)}</small></button>`).join(''):'<div class="none">Nenhum resultado. Tente um lugar, um país ou UTM como “23L 501088 8656549”.</div>';
+  box.style.display='block';
+}
+function pick(it){
+  $('#res').style.display='none';$('#q').blur();
+  if(it.t==='place'||it.t==='pin')openPlace(it.p,it.t==='pin');
+  else if(it.t==='coord')openPlace({n:'Coordenadas',r:'',lat:it.lat,lng:it.lng,d:''});
+  else{const [lng,lat]=d3.geoCentroid(it.c),b=d3.geoBounds(it.c),span=Math.max(b[1][1]-b[0][1],((b[1][0]-b[0][0])+360)%360||360);
+    cur=it.c;G.polygonsData(S.borders?countries:[]);G.pointOfView({lat,lng,altitude:Math.min(2.5,Math.max(.25,span/40))},1800);
+    info({n:it.c.properties.name,r:'País',lat,lng,d:''});cur=it.c;G.polygonsData(S.borders?countries:[])}
+}
+$('#q').addEventListener('input',search);
+$('#q').addEventListener('focus',search);
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'&&search.items&&search.items[0])pick(search.items[0]);if(e.key==='Escape'){$('#res').style.display='none'}});
+$('#res').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(search.items[+b.dataset.i])});
+$('#qx').addEventListener('click',()=>{$('#q').value='';search();$('#q').focus()});
+$('#globe').addEventListener('pointerdown',()=>{$('#res').style.display='none';$('#q').blur()});
+
+// ---------- zoom / início / sorte ----------
+const zoom=f=>{const p=G.pointOfView();G.pointOfView({altitude:Math.min(6,Math.max(.00003,p.altitude*f))},450)};
+$('#zin').addEventListener('click',()=>zoom(.5));
+$('#zout').addEventListener('click',()=>zoom(2));
+$('#bHome').addEventListener('click',()=>{cur=null;G.polygonsData(S.borders?countries:[]);G.pointOfView(HOME,2000)});
+$('#bLucky').addEventListener('click',()=>openPlace(PLACES[Math.floor(Math.random()*PLACES.length)]));
+
+// ---------- meus lugares ----------
+function renderPins(){
+  $('#plist').innerHTML=pins.length?pins.map((p,i)=>`<div class="pl"><i class="dot"></i><input value="${esc(p.n)}" data-i="${i}" aria-label="Nome do lugar"><button data-go="${i}" aria-label="Ir">➜</button><button data-del="${i}" aria-label="Excluir">✕</button></div>`).join(''):'<div class="empty">Nenhum lugar salvo. Toque no globo e escolha “Salvar local”.</div>';
+}
+$('#plist').addEventListener('change',e=>{const i=e.target.dataset.i;if(i!=null){pins[i].n=e.target.value.trim()||'Sem nome';if(pins[i].el)pins[i].el.title=pins[i].n;save()}});
+$('#plist').addEventListener('click',e=>{const g=e.target.closest('[data-go]'),d=e.target.closest('[data-del]');if(g)openPlace(pins[+g.dataset.go],true);if(d){pins.splice(+d.dataset.del,1);save();html();renderPins()}});
+$('#kExp').addEventListener('click',async()=>{
+  const k=`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Meus lugares</name>\n`+pins.map(p=>`<Placemark><name>${esc(p.n)}</name><Point><coordinates>${p.lng},${p.lat},0</coordinates></Point></Placemark>`).join('\n')+`\n</Document></kml>`;
+  const ta=$('#kOut');ta.value=k;ta.style.display='block';
+  try{await navigator.clipboard.writeText(k);toast('KML copiado — cole no Google Earth')}catch(e){ta.select();toast('Selecione e copie o texto abaixo')}
+});
+$('#kImp').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const x=new DOMParser().parseFromString(await f.text(),'application/xml');let n=0;
+    x.querySelectorAll('Placemark').forEach(pm=>{const c=pm.querySelector('Point coordinates');if(!c)return;const [lng,lat]=c.textContent.trim().split(',').map(Number);if(isFinite(lat)&&isFinite(lng)){pins.push({n:(pm.querySelector('name')?.textContent||'Lugar importado').trim(),lat,lng,r:'',d:''});n++}});
+    save();html();renderPins();toast(n?`${n} lugar(es) importado(s)`:'Nenhum ponto encontrado no arquivo')}catch(err){toast('Arquivo KML inválido')}
+  e.target.value='';
+});
+
+// ---------- viagem guiada ----------
+function showTour(){const p=TOUR[tourI];$('#tName').textContent=p.n;$('#tSub').textContent=`${tourI+1} de ${TOUR.length} · ${p.r}`;$('#tDesc').textContent=p.d;G.controls().autoRotate=false;G.pointOfView({altitude:1.4},900);setTimeout(()=>G.pointOfView({lat:p.lat,lng:p.lng,altitude:.12},2600),950)}
+function playTour(){clearInterval(tourTimer);tourTimer=setInterval(()=>{tourI=(tourI+1)%TOUR.length;showTour()},9000);$('#tPlay').textContent='Pausar'}
+function stopTour(silent){clearInterval(tourTimer);tourTimer=null;$('#tPlay').textContent='Continuar';$('#bTour').classList.remove('on')}
+$('#bTour').addEventListener('click',()=>{if($('#sh-tour').classList.contains('on')){close();return}if(measure)endMeasure();sheet('tour');$('#bTour').classList.add('on');tourI=0;showTour();playTour()});
+$('#tNext').addEventListener('click',()=>{tourI=(tourI+1)%TOUR.length;showTour();tourTimer&&playTour()});
+$('#tPrev').addEventListener('click',()=>{tourI=(tourI-1+TOUR.length)%TOUR.length;showTour();tourTimer&&playTour()});
+$('#tPlay').addEventListener('click',()=>tourTimer?stopTour():(playTour(),$('#bTour').classList.add('on')));
+
+// ---------- imagens sobrepostas (como "Sobreposição de imagem" do Google Earth) ----------
+const OV=[];let ovEd=null,ovTH=null;
+const DB={db:null,async open(){if(this.db)return this.db;this.db=await new Promise((res,rej)=>{const r=indexedDB.open('terra3d',1);r.onupgradeneeded=()=>r.result.createObjectStore('ov',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return this.db},
+  async tx(mode,fn){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('ov',mode),st=t.objectStore('ov'),r=fn(st);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})},
+  all(){return this.tx('readonly',s=>s.getAll())},put(o){return this.tx('readwrite',s=>s.put(o))},del(id){return this.tx('readwrite',s=>s.delete(id))}};
+const ovRec=o=>({id:o.id,name:o.name,blob:o.blob,W:o.W,H:o.H,origW:o.origW,origH:o.origH,zone:o.zone,south:o.south,aff:o.aff,op:o.op,vis:o.vis});
+const ovSave=o=>{clearTimeout(o.st);o.st=setTimeout(()=>DB.put(ovRec(o)).catch(()=>toast('Não foi possível guardar a imagem neste aparelho')),400)};
+function three(){
+  if(ovTH)return ovTH;let mm,tm;const mat=G.globeMaterial();G.scene().traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.attributes.position){mm=mm||o;if(!tm&&o.material&&o.material.map&&o.material.map.image)tm=o.material.map}});
+  if(!mm||!tm)return null;
+  return ovTH={Mesh:mm.constructor,Geo:mm.geometry.constructor,Attr:mm.geometry.attributes.position.constructor,Mat:mat.constructor,Tex:tm.constructor,cs:tm.colorSpace};
+}
+const ovAt=(o,px,py)=>{const a=o.aff;return {E:a[0]*px+a[1]*py+a[2],N:a[3]*px+a[4]*py+a[5]}};
+const ovGeo=(o,px,py)=>{const p=ovAt(o,px,py);return UTM.inv(o.zone,o.south,p.E,p.N)};
+const ovParams=o=>{const a=o.aff,s=Math.hypot(a[0],a[3]),c=ovAt(o,o.W/2,o.H/2);return {s,rot:Math.atan2(-a[3],a[0])*180/Math.PI,E:c.E,N:c.N,wm:s*o.W}};
+function ovSetAdj(o,E,N,wm,rot){const s=wm/o.W,t=rot*Math.PI/180,A=s*Math.cos(t),B=-s*Math.sin(t),D=-s*Math.sin(t),Ee=-s*Math.cos(t);o.aff=[A,B,E-A*o.W/2-B*o.H/2,D,Ee,N-D*o.W/2-Ee*o.H/2]}
+function ovMesh(o){
+  const T=three();if(!T)return;
+  if(!o.tex){o.tex=new T.Tex(o.img);o.tex.colorSpace=T.cs;o.tex.anisotropy=G.renderer().capabilities.getMaxAnisotropy();o.tex.needsUpdate=true}
+  if(!o.mesh){o.mesh=new T.Mesh(new T.Geo(),new T.Mat({map:o.tex,emissiveMap:o.tex,transparent:true,depthTest:false,depthWrite:false,shininess:0}));o.mesh.material.specular.setRGB(0,0,0);o.mesh.material.emissive.setRGB(1,1,1);o.mesh.material.emissiveIntensity=.6;o.mesh.renderOrder=5;o.mesh.raycast=()=>{};G.scene().add(o.mesh)}
+  const n=Math.min(48,Math.max(8,Math.ceil(ovParams(o).wm/4000))),pos=[],uv=[],idx=[];
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const g=ovGeo(o,i/n*o.W,j/n*o.H),c=G.getCoords(g.lat,g.lng,0.000002);pos.push(c.x,c.y,c.z);uv.push(i/n,1-j/n)}
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+1,c=a+n+1,d=c+1;idx.push(a,c,b,b,c,d)}
+  const P=k=>[pos[k*3],pos[k*3+1],pos[k*3+2]],p0=P(0),p1=P(n+1),p2=P(1),u=p1.map((v,k)=>v-p0[k]),v=p2.map((v,k)=>v-p0[k]),cr=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+  if(cr[0]*p0[0]+cr[1]*p0[1]+cr[2]*p0[2]<0)for(let k=0;k<idx.length;k+=3){const t=idx[k+1];idx[k+1]=idx[k+2];idx[k+2]=t}
+  const g=o.mesh.geometry;g.setAttribute('position',new T.Attr(new Float32Array(pos),3));g.setAttribute('uv',new T.Attr(new Float32Array(uv),2));g.deleteAttribute('normal');g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();
+  o.mesh.material.opacity=o.op;o.mesh.visible=o.vis;
+}
+async function ovImg(blob){const u=URL.createObjectURL(blob),im=new Image();im.src=u;await im.decode();return {im,u}}
+async function ovAdd(file,place){
+  try{
+    toast('Preparando imagem…');
+    let {im,u}=await ovImg(file);const origW=im.naturalWidth,origH=im.naturalHeight;const max=Math.min(4096,G.renderer().capabilities.maxTextureSize||4096);let blob=file;
+    if(Math.max(im.naturalWidth,im.naturalHeight)>max){const k=max/Math.max(im.naturalWidth,im.naturalHeight),cv=document.createElement('canvas');cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);const png=file.type==='image/png';blob=await new Promise(r=>cv.toBlob(r,png?'image/png':'image/jpeg',.9));URL.revokeObjectURL(u);({im,u}=await ovImg(blob))}
+    const pv=G.pointOfView(),z=UTM.fwd(pv.lat,pv.lng),o={id:'ov'+Date.now(),name:file.name.replace(/\.[^.]+$/,'')||'Imagem',blob,W:im.naturalWidth,H:im.naturalHeight,origW,origH,zone:z.zone,south:pv.lat<0,op:.85,vis:true,img:im,url:u};
+    ovSetAdj(o,z.E,z.N,Math.max(50,Math.min(200000,pv.altitude*R*1000*.6)),0);
+    if(place){const c=place.c,mlat=(c.UL.lat+c.LL.lat)/2,mlng=(c.UL.lng+c.UR.lng)/2,zz=UTM.fwd(mlat,mlng),f=q=>UTM.fwd(q.lat,q.lng,zz.zone),UL=f(c.UL),UR=f(c.UR),LL=f(c.LL);
+      o.zone=zz.zone;o.south=mlat<0;o.aff=[(UR.E-UL.E)/o.W,(LL.E-UL.E)/o.H,UL.E,(UR.N-UL.N)/o.W,(LL.N-UL.N)/o.H,UL.N];
+      if(place.rot){const p=ovParams(o);ovSetAdj(o,p.E,p.N,p.wm,p.rot-place.rot)}}
+    OV.push(o);ovMesh(o);ovSave(o);ovEdit(o);if(place){ovFly(o);toast('Imagem posicionada pelo KMZ')}
+  }catch(e){toast('Não foi possível abrir essa imagem')}
+}
+function ovList(){
+  $('#ovList').innerHTML=OV.length?OV.map((o,i)=>{const p=ovParams(o);return `<div class="ov"><img src="${o.url}" alt=""><div class="t"><b></b><small>${esc(o.zone+UTM.fwd(ovGeo(o,o.W/2,o.H/2).lat,0).band)} · ${fmtKm(p.wm/1000)} de largura</small></div><button data-a="vis" data-i="${i}" class="${o.vis?'':'off'}" aria-label="Mostrar ou ocultar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button data-a="go" data-i="${i}" aria-label="Ir até a imagem">➜</button><button data-a="ed" data-i="${i}" aria-label="Posicionar">✎</button></div>`}).join(''):'<div class="empty">Nenhuma imagem ainda.</div>';
+  $$('#ovList .ov b').forEach((b,i)=>b.textContent=OV[i].name);
+}
+$('#ovList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const o=OV[+b.dataset.i];
+  if(b.dataset.a==='vis'){o.vis=!o.vis;o.mesh&&(o.mesh.visible=o.vis);ovSave(o);ovList()}
+  if(b.dataset.a==='go'){ovFly(o)}
+  if(b.dataset.a==='ed'){ovEdit(o);ovFly(o)}});
+$('#ovFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;/\.km[lz]$/i.test(f.name)?ovKmz(f):ovAdd(f)});
+const need=src=>new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=src;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
+async function ovKmz(file){
+  try{
+    toast('Lendo KMZ…');let kml,zip=null;
+    if(/\.kml$/i.test(file.name))kml=await file.text();
+    else{if(!window.JSZip)await need('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');zip=await JSZip.loadAsync(file);const k=Object.values(zip.files).find(f=>/\.kml$/i.test(f.name));if(!k)throw 0;kml=await k.async('string')}
+    const x=new DOMParser().parseFromString(kml,'application/xml'),gos=[...x.getElementsByTagName('GroundOverlay')];let n=0;
+    for(const go of gos){
+      const t=(el,tag)=>{const v=el&&el.getElementsByTagName(tag)[0];return v?v.textContent.trim():''},href=t(go,'href'),nm=t(go,'name');
+      let place=null;const box=go.getElementsByTagName('LatLonBox')[0],quad=go.getElementsByTagName('gx:LatLonQuad')[0];
+      if(box){const N=+t(box,'north'),S=+t(box,'south'),E=+t(box,'east'),W=+t(box,'west');place={c:{UL:{lat:N,lng:W},UR:{lat:N,lng:E},LL:{lat:S,lng:W}},rot:+t(box,'rotation')||0}}
+      else if(quad){const q=t(quad,'coordinates').split(/\s+/).map(s=>s.split(',').map(Number));if(q.length>=4)place={c:{LL:{lat:q[0][1],lng:q[0][0]},UR:{lat:q[2][1],lng:q[2][0]},UL:{lat:q[3][1],lng:q[3][0]}}}}
+      if(!place||!href)continue;
+      const path=decodeURIComponent(href).replace(/^\.\//,''),zf=zip&&(zip.file(path)||Object.values(zip.files).find(f=>f.name.endsWith(path.split('/').pop())));
+      if(!zf){toast('A imagem do KMZ está fora do arquivo e não pode ser baixada aqui');continue}
+      const ext=path.split('.').pop().toLowerCase(),type=ext==='png'?'image/png':ext==='gif'?'image/gif':ext==='webp'?'image/webp':'image/jpeg';
+      await ovAdd(new File([await zf.async('blob')],(nm||file.name.replace(/\.km[lz]$/i,''))+'.'+ext,{type}),place);n++;
+    }
+    if(!n)toast('Nenhuma imagem sobreposta encontrada nesse arquivo');
+  }catch(e){toast('Não foi possível ler esse KMZ')}
+}
+function ovFly(o){const c=ovGeo(o,o.W/2,o.H/2),p=ovParams(o);G.controls().autoRotate=false;G.pointOfView({lat:c.lat,lng:c.lng,altitude:Math.max(.00006,p.wm*1.5/(R*1000))},1600)}
+const wFromS=v=>10*Math.pow(10,v/1000*Math.log10(500000/10)),sFromW=w=>Math.round(Math.log10(w/10)/Math.log10(50000)*1000);
+function ovUI(){const o=ovEd;if(!o)return;const p=ovParams(o);
+  $('#oeName').value=o.name;$('#oeOp').value=Math.round(o.op*100);$('#oeOpV').textContent=Math.round(o.op*100)+'%';
+  $('#oeW').value=sFromW(p.wm);$('#oeWV').textContent=fmtKm(p.wm/1000);$('#oeR').value=p.rot.toFixed(1);$('#oeRV').textContent=p.rot.toFixed(1).replace('.',',')+'°';
+  const c=ovGeo(o,o.W/2,o.H/2);$('#uZone').value=$('#wZone').value=o.zone+UTM.fwd(c.lat,c.lng).band;
+  const a=ovAt(o,0,0),b=ovAt(o,o.W,o.H);
+  $('#uE1').value=Math.round(a.E);$('#uN1').value=Math.round(a.N);$('#uE2').value=Math.round(b.E);$('#uN2').value=Math.round(b.N);
+}
+function ovEdit(o){ovEd=o;if(measure)endMeasure();sheet('ovedit');ovUI()}
+const ovUpd=()=>{ovMesh(ovEd);ovSave(ovEd);ovUI()};
+$('#oeName').addEventListener('change',e=>{ovEd.name=e.target.value.trim()||'Imagem';ovSave(ovEd)});
+$('#oeOp').addEventListener('input',e=>{ovEd.op=e.target.value/100;ovEd.mesh.material.opacity=ovEd.op;$('#oeOpV').textContent=e.target.value+'%';ovSave(ovEd)});
+$('#oeW').addEventListener('input',e=>{const p=ovParams(ovEd);ovSetAdj(ovEd,p.E,p.N,wFromS(+e.target.value),p.rot);ovUpd()});
+$('#oeR').addEventListener('input',e=>{const p=ovParams(ovEd);ovSetAdj(ovEd,p.E,p.N,p.wm,+e.target.value);ovUpd()});
+$$('.nud button').forEach(b=>b.addEventListener('click',()=>{const [dx,dy]=b.dataset.n.split(',').map(Number),p=ovParams(ovEd),st=p.wm*.02;ovSetAdj(ovEd,p.E+dx*st,p.N+dy*st,p.wm,p.rot);ovUpd()}));
+function ovMoveTo(lat,lng){const p=ovParams(ovEd),u=UTM.fwd(lat,lng,ovEd.zone);ovSetAdj(ovEd,u.E,u.N,p.wm,p.rot);ovUpd()}
+$('#oeCenter').addEventListener('click',()=>{const v=G.pointOfView();ovMoveTo(v.lat,v.lng)});
+$$('.tabs button').forEach(b=>b.addEventListener('click',()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$$('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p))}));
+const zoneOf=s=>{const m=String(s).trim().toUpperCase().match(/^(\d{1,2})\s*([C-X])?$/);if(!m||+m[1]<1||+m[1]>60)return null;return {zone:+m[1],south:(m[2]||'L')<'N'}};
+const num=id=>parseFloat($(id).value.replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));
+$('#uApply').addEventListener('click',()=>{const z=zoneOf($('#uZone').value),E1=num('#uE1'),N1=num('#uN1'),E2=num('#uE2'),N2=num('#uN2');
+  if(!z||![E1,N1,E2,N2].every(isFinite)||E2<=E1||N1<=N2){toast('Confira: zona (ex.: 23L), E à direita maior, N de cima maior');return}
+  Object.assign(ovEd,z);ovEd.aff=[(E2-E1)/ovEd.W,0,E1,0,(N2-N1)/ovEd.H,N1];ovUpd();ovFly(ovEd);toast('Imagem posicionada')});
+$('#wFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const z=zoneOf($('#wZone').value);
+  const v=(await f.text()).trim().split(/\s+/).map(x=>parseFloat(x.replace(',','.')));
+  if(!z||v.length<6||!v.slice(0,6).every(isFinite)){toast('World file inválido ou zona incorreta');return}
+  if(Math.abs(v[4])<1000||Math.abs(v[5])<1000){toast('Esse world file não está em UTM (metros)');return}
+  const [A,D,B,Ee,C,F]=v;Object.assign(ovEd,z);
+  const sx=(ovEd.origW||ovEd.W)/ovEd.W,sy=(ovEd.origH||ovEd.H)/ovEd.H;
+  ovEd.aff=[A*sx,B*sy,C-A/2-B/2,D*sx,Ee*sy,F-D/2-Ee/2];ovUpd();ovFly(ovEd);toast('Georreferência aplicada')});
+$('#oeFly').addEventListener('click',()=>ovFly(ovEd));
+$('#oeDel').addEventListener('click',()=>{const o=ovEd;if($('#oeDel').dataset.c!==o.id){$('#oeDel').dataset.c=o.id;$('#oeDel').textContent='Toque de novo para excluir';setTimeout(()=>{$('#oeDel').dataset.c='';$('#oeDel').textContent='Excluir imagem'},3000);return}
+  $('#oeDel').dataset.c='';$('#oeDel').textContent='Excluir imagem';if(o.mesh){G.scene().remove(o.mesh);o.mesh.geometry.dispose();o.mesh.material.dispose();o.tex.dispose()}OV.splice(OV.indexOf(o),1);DB.del(o.id).catch(()=>{});ovEd=null;ovList();sheet('overlays');toast('Imagem excluída')});
+async function ovLoad(){try{const all=await DB.all();for(const r of all||[]){const {im,u}=await ovImg(r.blob);const o={...r,img:im,url:u};OV.push(o);ovMesh(o)}}catch(e){}}
+// câmera: permite chegar perto do chão sem cortar a imagem
+function camLoop(){const cam=G.camera(),h=cam.position.length()-100,n=Math.min(.05,Math.max(.0005,h*.3));if(Math.abs(cam.near-n)>n*.1){cam.near=n;cam.updateProjectionMatrix()}requestAnimationFrame(camLoop)}
+
+start().then(()=>{if(!G)return;html();G.controls().minDistance=100.003;camLoop();const w=()=>three()?ovLoad():setTimeout(w,300);w()});
+}
+</script>
+</body>
+</html>
