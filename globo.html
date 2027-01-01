@@ -174,6 +174,8 @@ textarea{width:100%;height:130px;background:#0b0f18;border:1px solid var(--line)
     <button data-img="night"><i style="background:radial-gradient(circle at 30% 40%,#ffd27a 0 3px,transparent 4px),radial-gradient(circle at 65% 60%,#ffc35a 0 2px,transparent 3px),#060a14"></i><span>Luzes à noite</span></button>
   </div>
   <div id="gInfo" class="hint" style="display:none"></div>
+  <div class="lbl">Camadas importadas</div>
+  <div id="ovTgl"></div>
   <div class="lbl">Exibir</div>
   <div id="tgl"></div>
 </section>
@@ -429,8 +431,8 @@ const pinSvg=c=>`<svg viewBox="0 0 26 34" width="26" height="34"><path d="M13 33
 // ---------- carregamento com progresso ----------
 const CDN='https://cdn.jsdelivr.net/npm/three-globe@2.45.7/example/img/';
 const IMG={
-  esri:{tile:(x,y,l)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${l}/${y}/${x}`,max:19,cr:'Imagens © Esri, Maxar, Earthstar Geographics e comunidade de usuários GIS'},
-  eox:{tile:(x,y,l)=>`https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/${l}/${y}/${x}.jpg`,max:16,cr:'Sentinel-2 cloudless 2024 – cloudless.eox.at por EOX IT Services GmbH (contém dados Copernicus Sentinel modificados 2024)'},
+  esri:{tile:(x,y,l)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${l}/${y}/${x}`,max:17,cr:'Imagens © Esri, Maxar, Earthstar Geographics e comunidade de usuários GIS'},
+  eox:{tile:(x,y,l)=>`https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/${l}/${y}/${x}.jpg`,max:15,cr:'Sentinel-2 cloudless 2024 – cloudless.eox.at por EOX IT Services GmbH (contém dados Copernicus Sentinel modificados 2024)'},
   osm:{tile:(x,y,l)=>`https://tile.openstreetmap.org/${l}/${x}/${y}.png`,max:19,cr:'© colaboradores do OpenStreetMap'},
   night:{img:CDN+'earth-night.jpg',cr:'Luzes noturnas: NASA'}};
 const GK={get key(){return store.get('terra3d.gkey','')},get max(){return store.get('terra3d.gmax',90000)},
@@ -544,7 +546,7 @@ function status(p){gViewport();$('#sCoord').textContent=utmStr(p);document.body.
 function sheet(id){if(id!=='ovedit')ovEd=null;$$('.sheet').forEach(s=>s.classList.toggle('on',s.id==='sh-'+id));if(id!=='tour')stopTour(true);if(id!=='info'&&tapMark){tapMark=null;html()};$$('.rb[data-sheet]').forEach(b=>b.classList.toggle('on',b.dataset.sheet===id))}
 const close=()=>sheet(null);
 $$('[data-close]').forEach(b=>b.addEventListener('click',close));
-$$('.rb[data-sheet]').forEach(b=>b.addEventListener('click',()=>{const on=b.classList.contains('on');if(b.dataset.sheet==='places')renderPins();if(b.dataset.sheet==='overlays')ovList();sheet(on?null:b.dataset.sheet)}));
+$$('.rb[data-sheet]').forEach(b=>b.addEventListener('click',()=>{const on=b.classList.contains('on');if(b.dataset.sheet==='places')renderPins();if(b.dataset.sheet==='layers')ovTgl();if(b.dataset.sheet==='overlays')ovList();sheet(on?null:b.dataset.sheet)}));
 // arrastar para baixo fecha
 $$('.sheet').forEach(s=>{let y0=null;s.addEventListener('touchstart',e=>{y0=s.scrollTop<=0?e.touches[0].clientY:null},{passive:true});s.addEventListener('touchend',e=>{if(y0!==null&&e.changedTouches[0].clientY-y0>70)close();y0=null})});
 
@@ -788,6 +790,16 @@ $('#wFile').addEventListener('change',async e=>{const f=e.target.files[0];e.targ
 $('#oeFly').addEventListener('click',()=>ovFly(ovEd));
 $('#oeDel').addEventListener('click',()=>{const o=ovEd;if($('#oeDel').dataset.c!==o.id){$('#oeDel').dataset.c=o.id;$('#oeDel').textContent='Toque de novo para excluir';setTimeout(()=>{$('#oeDel').dataset.c='';$('#oeDel').textContent='Excluir imagem'},3000);return}
   $('#oeDel').dataset.c='';$('#oeDel').textContent='Excluir imagem';if(o.mesh){G.scene().remove(o.mesh);o.mesh.geometry.dispose();o.mesh.material.dispose();o.tex.dispose()}OV.splice(OV.indexOf(o),1);DB.del(o.id).catch(()=>{});ovEd=null;ovList();sheet('overlays');toast('Imagem excluída')});
+function ovTgl(){
+  const box=$('#ovTgl');
+  if(!OV.length){box.innerHTML='<div class="empty" style="padding:6px 0">Nenhuma imagem importada. Use o botão Minhas imagens para trazer uma.</div>';return}
+  box.innerHTML=(OV.length>1?`<button class="tg" data-ova="1" aria-pressed="${OV.every(o=>o.vis)}"><span><b>Todas as imagens</b></span><i class="sw"></i></button>`:'')+OV.map((o,i)=>`<button class="tg" data-ov="${i}" aria-pressed="${!!o.vis}"><span></span><i class="sw"></i></button>`).join('');
+  box.querySelectorAll('[data-ov] span').forEach((s,i)=>s.textContent=OV[i].name);
+}
+function ovVis(o,v){o.vis=v;if(o.mesh)o.mesh.visible=v;ovSave(o)}
+$('#ovTgl').addEventListener('click',e=>{const b=e.target.closest('.tg');if(!b)return;
+  if(b.dataset.ova){const v=!OV.every(o=>o.vis);OV.forEach(o=>ovVis(o,v))}else{const o=OV[+b.dataset.ov];ovVis(o,!o.vis)}
+  ovTgl();if($('#sh-overlays').classList.contains('on'))ovList()});
 async function ovLoad(){try{const all=await DB.all();for(const r of all||[]){const {im,u}=await ovImg(r.blob);const o={...r,img:im,url:u};OV.push(o);ovMesh(o)}}catch(e){}}
 // câmera: permite chegar perto do chão sem cortar a imagem
 function topoDraw(){
@@ -803,9 +815,10 @@ function topoDraw(){
 }
 let htmlEls=[],cullN=0;
 function cull(){
-  const cam=G.camera().position,W=innerWidth,H=innerHeight;
-  for(const d of htmlEls){const w=G.getCoords(d.lat,d.lng,0),front=w.x*(cam.x-w.x)+w.y*(cam.y-w.y)+w.z*(cam.z-w.z)>0;let on=front;
-    if(on){const s=G.getScreenCoords(d.lat,d.lng,0);on=isFinite(s.x)&&isFinite(s.y)&&s.x>-150&&s.x<W+150&&s.y>-150&&s.y<H+150}
+  // esconde pela distância real até o centro do mapa (no celular a posição na tela fica errada para pontos distantes)
+  const cam=G.camera().position,pv=G.pointOfView(),h=pv.altitude*R,lim=Math.max(2,h*2.2)*(innerHeight/innerWidth>1?innerHeight/innerWidth:1);
+  for(const d of htmlEls){const w=G.getCoords(d.lat,d.lng,0),front=w.x*(cam.x-w.x)+w.y*(cam.y-w.y)+w.z*(cam.z-w.z)>0;
+    const on=front&&(h>3000||hav(pv,d)<=lim);
     d.el.classList.toggle('cull',!on)}
 }
 function camLoop(){topoDraw();if(++cullN%3===0)cull();const cam=G.camera(),h=cam.position.length()-100,n=Math.min(.05,Math.max(.0005,h*.3));if(Math.abs(cam.near-n)>n*.1){cam.near=n;cam.updateProjectionMatrix()}requestAnimationFrame(camLoop)}
