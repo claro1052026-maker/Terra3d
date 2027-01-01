@@ -80,7 +80,7 @@ button{cursor:pointer;border:0;background:none}
 @media (min-width:900px){.rb:hover .tip{display:block;position:absolute;right:58px;white-space:nowrap;background:#0c111b;padding:4px 10px;border-radius:8px;font-size:13px}}
 </style>
 <nav id="rail" aria-label="Ferramentas">
-  <button class="rb glass" data-sheet="layers" aria-label="Camadas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg><span class="tip">Camadas</span></button>
+  <button class="rb glass" data-sheet="layers" aria-label="Lugares e camadas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg><span class="tip">Lugares e camadas</span></button>
   <button class="rb glass" data-sheet="places" aria-label="Meus lugares"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="tip">Meus lugares</span></button>
   <button class="rb glass" data-sheet="overlays" aria-label="Minhas imagens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg><span class="tip">Minhas imagens</span></button>
   <button class="rb glass" id="bMeasure" aria-label="Medir distância"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2m1-5 2 2m1-5 2 2"/></svg><span class="tip">Medir distância</span></button>
@@ -164,7 +164,13 @@ textarea{width:100%;height:130px;background:#0b0f18;border:1px solid var(--line)
 
 <section id="sh-layers" class="sheet glass" aria-label="Camadas">
   <div class="grab"></div>
-  <div class="sh"><h2>Camadas</h2><button class="x" data-close aria-label="Fechar">✕</button></div>
+  <div class="sh"><h2 id="lyTitle">Lugares</h2><button class="x" data-close aria-label="Fechar">✕</button></div>
+  <div class="ltabs" role="tablist"><button data-t="lug" class="on" role="tab">Lugares</button><button data-t="cam" role="tab">Camadas</button></div>
+  <div id="ly-lug">
+    <div class="tree" id="tree"></div>
+    <div class="acts"><label class="btn" for="ovFile">Importar imagem ou KMZ</label><button class="btn" id="trAll">Recolher tudo</button></div>
+  </div>
+  <div id="ly-cam" hidden>
   <div class="lbl">Imagem do globo</div>
   <div class="seg" id="imgSeg" style="grid-template-columns:repeat(2,minmax(0,1fr))">
     <button data-img="google"><i style="background:linear-gradient(135deg,#2d4a2a,#7a8a5a 50%,#d9c99a)"></i><span>Google Satélite</span></button>
@@ -174,10 +180,9 @@ textarea{width:100%;height:130px;background:#0b0f18;border:1px solid var(--line)
     <button data-img="night"><i style="background:radial-gradient(circle at 30% 40%,#ffd27a 0 3px,transparent 4px),radial-gradient(circle at 65% 60%,#ffc35a 0 2px,transparent 3px),#060a14"></i><span>Luzes à noite</span></button>
   </div>
   <div id="gInfo" class="hint" style="display:none"></div>
-  <div class="lbl">Camadas importadas</div>
-  <div id="ovTgl"></div>
   <div class="lbl">Exibir</div>
   <div id="tgl"></div>
+  </div>
 </section>
 
 <section id="sh-info" class="sheet glass" aria-label="Detalhes do local">
@@ -231,6 +236,26 @@ textarea{width:100%;height:130px;background:#0b0f18;border:1px solid var(--line)
 .nud{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
 .nud button{height:44px;border-radius:12px;background:rgba(255,255,255,.08);font-size:18px}
 .btn.del{color:#ff8a7a}
+.ltabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:#0b0f18;border-radius:14px;padding:4px;margin:2px 0 8px}
+.ltabs button{height:42px;border-radius:10px;font-size:15px;font-weight:600;color:var(--mute)}
+.ltabs button.on{background:rgba(255,255,255,.12);color:var(--ink)}
+.tree{border-top:1px solid var(--line)}
+.tr{display:flex;align-items:center;min-height:48px;border-bottom:1px solid var(--line)}
+.tr.i{padding-left:34px}
+.tr .car{width:34px;height:46px;flex:none;color:var(--mute);display:grid;place-items:center}
+.tr .car svg{transition:transform .15s}.tr.f.shut .car svg{transform:rotate(-90deg)}
+.cb{width:26px;height:26px;border-radius:7px;border:2px solid #7d879a;flex:none;position:relative;margin-right:10px;background:none}
+.cb[aria-checked=true]{background:var(--blue);border-color:var(--blue)}
+.cb[aria-checked=true]::after{content:"";position:absolute;left:7px;top:2px;width:6px;height:12px;border:solid #061224;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.cb[aria-checked=mixed]{border-color:var(--blue)}
+.cb[aria-checked=mixed]::after{content:"";position:absolute;left:4px;right:4px;top:10px;height:3px;border-radius:2px;background:var(--blue)}
+.tr .ic{width:20px;height:20px;flex:none;margin-right:8px}
+.tr .nm{flex:1;min-width:0;text-align:left;min-height:46px;display:flex;align-items:center;gap:8px;font-size:15px}
+.tr .nm span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tr.f .nm{font-weight:600}
+.tr small{color:var(--mute);font-size:13px;flex:none}
+.tr .ed{width:42px;height:42px;flex:none;color:var(--mute);border-radius:10px;display:grid;place-items:center}
+.tr.none{padding-left:68px;color:var(--mute);font-size:14px}
 #credit img{height:16px;vertical-align:-3px;margin-right:6px}
 #credit{pointer-events:none}
 .how{margin:10px 0 4px;background:rgba(109,179,255,.08);border:1px solid rgba(109,179,255,.25);border-radius:14px;padding:4px 14px}
@@ -505,7 +530,7 @@ function build(){
 }
 
 // ---------- camadas ----------
-const TOG=[['topo','Meus levantamentos (Topografia)'],['borders','Fronteiras dos países'],['labels','Rótulos de lugares'],['atmo','Atmosfera'],['grid','Grade das zonas UTM'],['stars','Céu estrelado'],['spin','Rotação automática']];
+const TOG=[['borders','Fronteiras dos países'],['labels','Rótulos de lugares'],['atmo','Atmosfera'],['grid','Grade das zonas UTM'],['stars','Céu estrelado'],['spin','Rotação automática']];
 $('#tgl').innerHTML=TOG.map(([k,l])=>`<button class="tg" data-k="${k}" aria-pressed="${!!S[k]}"><span>${l}</span><i class="sw"></i></button>`).join('');
 $('#tgl').addEventListener('click',e=>{const b=e.target.closest('.tg');if(!b)return;S[b.dataset.k]=!S[b.dataset.k];b.setAttribute('aria-pressed',S[b.dataset.k]);apply();save()});
 $('#imgSeg').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.img==='google'){await useGoogle();return}S.img=b.dataset.img;save();setImg(S.img);marks()});
@@ -523,16 +548,18 @@ async function apply(){
   paths();
 }
 const TOPO=(()=>{try{return JSON.parse(localStorage.getItem('topo.state'))||{}}catch(e){return {}}})();
-const topoSets=[[TOPO.walkPoints||[],TOPO.closeWalk,'#e8822c','Caminhada'],[TOPO.manualPoints||[],TOPO.closeManual,'#a9c27a','Pontos UTM']].filter(s=>s[0].length);
+const topoSets=[[TOPO.walkPoints||[],TOPO.closeWalk,'#e8822c','Caminhada','walk'],[TOPO.manualPoints||[],TOPO.closeManual,'#a9c27a','Pontos UTM','manual']].filter(s=>s[0].length);
+const topoVis=()=>topoSets.filter(s=>S['topo_'+s[4]]!==false);
 function paths(){
   const a=S.grid?[...grid]:[];
   if(measure)for(let i=1;i<measure.length;i++)a.push({pts:gc(measure[i-1],measure[i]),c:'#6db3ff',w:.5,alt:.002});
   G.pathsData(a);
 }
-function html(){
+function html(){try{htmlImpl()}catch(e){rep('marcadores',e)}}
+function htmlImpl(){
   const els=S.labels?PLACES.map(p=>{if(!p.el){p.el=document.createElement('div');p.el.className='lab';p.el.innerHTML='<i></i><span></span>';p.el.lastChild.textContent=p.n;p.el.addEventListener('click',ev=>{ev.stopPropagation();openPlace(p)})}return {lat:p.lat,lng:p.lng,el:p.el}}):[];
-  els.push(...pins.map(p=>{if(!p.el){p.el=document.createElement('div');p.el.className='pin';p.el.innerHTML=pinSvg('#ff6b57');p.el.title=p.n;p.el.addEventListener('click',ev=>{ev.stopPropagation();openPlace(p,true)})}return {lat:p.lat,lng:p.lng,el:p.el}}));
-  if(S.topo)topoSets.forEach(([pts,cl,c,nm])=>pts.forEach((p,i)=>{if(!p.el){p.el=document.createElement('div');p.el.className='tpt';p.el.style.setProperty('--c',c);p.el.innerHTML='<i></i><span></span>';p.el.lastChild.textContent=p.label||('P'+(i+1));p.el.addEventListener('click',ev=>{ev.stopPropagation();info({n:p.label||('P'+(i+1)),r:nm+' · Topografia',lat:p.lat,lng:p.lng,d:'',topo:{pts,pt:p}})})}els.push({lat:p.lat,lng:p.lng,el:p.el})}));
+  els.push(...pins.filter(p=>p.vis!==false).map(p=>{if(!p.el){p.el=document.createElement('div');p.el.className='pin';p.el.innerHTML=pinSvg('#ff6b57');p.el.title=p.n;p.el.addEventListener('click',ev=>{ev.stopPropagation();openPlace(p,true)})}return {lat:p.lat,lng:p.lng,el:p.el}}));
+  topoVis().forEach(([pts,cl,c,nm])=>pts.forEach((p,i)=>{if(!p.el){p.el=document.createElement('div');p.el.className='tpt';p.el.style.setProperty('--c',c);p.el.innerHTML='<i></i><span></span>';p.el.lastChild.textContent=p.label||('P'+(i+1));p.el.addEventListener('click',ev=>{ev.stopPropagation();info({n:p.label||('P'+(i+1)),r:nm+' · Topografia',lat:p.lat,lng:p.lng,d:'',topo:{pts,pt:p}})})}els.push({lat:p.lat,lng:p.lng,el:p.el})}));
   if(measure)measure.forEach(m=>{const el=document.createElement('div');el.className='mpt';els.push({lat:m.lat,lng:m.lng,el})});
   if(tapMark){const el=document.createElement('div');el.className='tap';els.push({...tapMark,el})}
   if(me){if(!me.el){me.el=document.createElement('div');me.el.className='me';me.el.style.pointerEvents='auto';me.el.innerHTML='<span></span>';me.el.addEventListener('click',ev=>{ev.stopPropagation();info({n:'Você está aqui',r:`Precisão do GPS: ±${Math.round(me.acc)} m`,lat:me.lat,lng:me.lng,d:''})})}me.el.firstChild.textContent=`${utmStr(me)} · ±${Math.round(me.acc)} m`;els.push({lat:me.lat,lng:me.lng,el:me.el})}
@@ -546,7 +573,7 @@ function status(p){gViewport();$('#sCoord').textContent=utmStr(p);document.body.
 function sheet(id){if(id!=='ovedit')ovEd=null;$$('.sheet').forEach(s=>s.classList.toggle('on',s.id==='sh-'+id));if(id!=='tour')stopTour(true);if(id!=='info'&&tapMark){tapMark=null;html()};$$('.rb[data-sheet]').forEach(b=>b.classList.toggle('on',b.dataset.sheet===id))}
 const close=()=>sheet(null);
 $$('[data-close]').forEach(b=>b.addEventListener('click',close));
-$$('.rb[data-sheet]').forEach(b=>b.addEventListener('click',()=>{const on=b.classList.contains('on');if(b.dataset.sheet==='places')renderPins();if(b.dataset.sheet==='layers')ovTgl();if(b.dataset.sheet==='overlays')ovList();sheet(on?null:b.dataset.sheet)}));
+$$('.rb[data-sheet]').forEach(b=>b.addEventListener('click',()=>{const on=b.classList.contains('on');if(b.dataset.sheet==='places')renderPins();if(b.dataset.sheet==='layers')renderTree();if(b.dataset.sheet==='overlays')ovList();sheet(on?null:b.dataset.sheet)}));
 // arrastar para baixo fecha
 $$('.sheet').forEach(s=>{let y0=null;s.addEventListener('touchstart',e=>{y0=s.scrollTop<=0?e.touches[0].clientY:null},{passive:true});s.addEventListener('touchend',e=>{if(y0!==null&&e.changedTouches[0].clientY-y0>70)close();y0=null})});
 
@@ -790,22 +817,59 @@ $('#wFile').addEventListener('change',async e=>{const f=e.target.files[0];e.targ
 $('#oeFly').addEventListener('click',()=>ovFly(ovEd));
 $('#oeDel').addEventListener('click',()=>{const o=ovEd;if($('#oeDel').dataset.c!==o.id){$('#oeDel').dataset.c=o.id;$('#oeDel').textContent='Toque de novo para excluir';setTimeout(()=>{$('#oeDel').dataset.c='';$('#oeDel').textContent='Excluir imagem'},3000);return}
   $('#oeDel').dataset.c='';$('#oeDel').textContent='Excluir imagem';if(o.mesh){G.scene().remove(o.mesh);o.mesh.geometry.dispose();o.mesh.material.dispose();o.tex.dispose()}OV.splice(OV.indexOf(o),1);DB.del(o.id).catch(()=>{});ovEd=null;ovList();sheet('overlays');toast('Imagem excluída')});
-function ovTgl(){
+const IC={
+  folder:'<svg class="ic" viewBox="0 0 24 24" fill="#e8b04a"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  pin:'<svg class="ic" viewBox="0 0 24 24"><path d="M12 22s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z" fill="#ff6b57" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg>',
+  img:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#6db3ff" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',
+  poly:c=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2"><path d="M4 17 8 5l10 3 2 10z"/><circle cx="4" cy="17" r="1.8" fill="${c}"/><circle cx="8" cy="5" r="1.8" fill="${c}"/><circle cx="18" cy="8" r="1.8" fill="${c}"/><circle cx="20" cy="18" r="1.8" fill="${c}"/></svg>`};
+const CAR='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m6 9 6 6 6-6"/></svg>';
+const EDI='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+function treeData(){return [
+  {id:'pins',name:'Meus lugares',items:pins.map((p,i)=>({i,name:p.n,vis:p.vis!==false,ic:IC.pin}))},
+  {id:'ov',name:'Imagens sobrepostas',items:OV.map((o,i)=>({i,name:o.name,vis:!!o.vis,ic:IC.img,ed:1}))},
+  {id:'topo',name:'Levantamentos (Topografia)',items:topoSets.map((s,i)=>({i,name:s[3],sub:s[0].length+' pontos',vis:S['topo_'+s[4]]!==false,ic:IC.poly(s[2])}))}]}
+function renderTree(){
+  S.open=S.open||{};const box=$('#tree');
+  box.innerHTML=treeData().map(f=>{const n=f.items.filter(x=>x.vis).length,st=!f.items.length?'true':n===f.items.length?'true':n?'mixed':'false',shut=S.open[f.id]===false;
+    return `<div class="tr f${shut?' shut':''}"><button class="car" data-car="${f.id}" aria-label="Abrir ou fechar pasta">${CAR}</button><button class="cb" role="checkbox" data-cf="${f.id}" aria-checked="${st}" aria-label="Mostrar pasta"></button><span class="nm">${IC.folder}<span>${f.name}</span></span><small>${f.items.length}</small></div>`
+     +(shut?'':(f.items.length?f.items.map(x=>`<div class="tr i"><button class="cb" role="checkbox" data-ci="${f.id}:${x.i}" aria-checked="${x.vis}" aria-label="Mostrar"></button><button class="nm" data-go="${f.id}:${x.i}">${x.ic}<span data-t></span></button>${x.sub?`<small>${x.sub}</small>`:''}<button class="ed" data-ed="${f.id}:${x.i}" aria-label="Editar">${EDI}</button></div>`).join(''):`<div class="tr none">${f.id==='ov'?'Nenhuma imagem. Use Importar imagem ou KMZ.':f.id==='pins'?'Nenhum lugar. Toque no globo e use Salvar local.':'Nenhum levantamento ainda.'}</div>`))}).join('');
+  // nomes como texto (podem vir de arquivos importados)
+  const d=treeData();box.querySelectorAll('[data-go]').forEach(b=>{const [f,i]=b.dataset.go.split(':');b.querySelector('[data-t]').textContent=d.find(x=>x.id===f).items.find(x=>x.i==i).name});
+}
+function setVis(f,i,v){
+  if(f==='pins'){pins[i].vis=v;save();html()}
+  else if(f==='ov')ovVis(OV[i],v);
+  else{S['topo_'+topoSets[i][4]]=v;save();html()}
+}
+$('#tree').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.car){S.open=S.open||{};S.open[b.dataset.car]=S.open[b.dataset.car]===false;save();renderTree();return}
+  if(b.dataset.cf){const f=treeData().find(x=>x.id===b.dataset.cf),v=!f.items.every(x=>x.vis);f.items.forEach(x=>setVis(f.id,x.i,v));renderTree();return}
+  if(b.dataset.ci){const [f,i]=b.dataset.ci.split(':'),x=treeData().find(y=>y.id===f).items.find(y=>y.i==i);setVis(f,+i,!x.vis);renderTree();return}
+  const [f,i]=(b.dataset.go||b.dataset.ed||'').split(':');if(!f)return;const k=+i;
+  if(f==='pins'){if(pins[k].vis===false){pins[k].vis=true;save();html()}openPlace(pins[k],true)}
+  else if(f==='ov'){if(!OV[k].vis)ovVis(OV[k],true);if(b.dataset.ed){ovEdit(OV[k]);ovFly(OV[k])}else{close();ovFly(OV[k])}}
+  else{const s=topoSets[k];S['topo_'+s[4]]=true;save();html();close();const la=s[0].map(x=>x.lat),ln=s[0].map(x=>x.lng),sp=Math.max(Math.max(...la)-Math.min(...la),Math.max(...ln)-Math.min(...ln),.002);
+    G.controls().autoRotate=false;G.pointOfView({lat:(Math.max(...la)+Math.min(...la))/2,lng:(Math.max(...ln)+Math.min(...ln))/2,altitude:Math.max(.00005,sp*111*2.2/R)},1600)}
+});
+$('#trAll').addEventListener('click',()=>{S.open=S.open||{};const all=['pins','ov','topo'].every(k=>S.open[k]===false);['pins','ov','topo'].forEach(k=>S.open[k]=all);$('#trAll').textContent=all?'Recolher tudo':'Expandir tudo';save();renderTree()});
+$$('.ltabs button').forEach(b=>b.addEventListener('click',()=>{$$('.ltabs button').forEach(x=>x.classList.toggle('on',x===b));$('#ly-lug').hidden=b.dataset.t!=='lug';$('#ly-cam').hidden=b.dataset.t!=='cam';$('#lyTitle').textContent=b.dataset.t==='lug'?'Lugares':'Camadas'}));
+function ovTgl(){renderTree()}
+function ovTglOld(){
   const box=$('#ovTgl');
   if(!OV.length){box.innerHTML='<div class="empty" style="padding:6px 0">Nenhuma imagem importada. Use o botão Minhas imagens para trazer uma.</div>';return}
   box.innerHTML=(OV.length>1?`<button class="tg" data-ova="1" aria-pressed="${OV.every(o=>o.vis)}"><span><b>Todas as imagens</b></span><i class="sw"></i></button>`:'')+OV.map((o,i)=>`<button class="tg" data-ov="${i}" aria-pressed="${!!o.vis}"><span></span><i class="sw"></i></button>`).join('');
   box.querySelectorAll('[data-ov] span').forEach((s,i)=>s.textContent=OV[i].name);
 }
 function ovVis(o,v){o.vis=v;if(o.mesh)o.mesh.visible=v;ovSave(o)}
-$('#ovTgl').addEventListener('click',e=>{const b=e.target.closest('.tg');if(!b)return;
+false&&$('#ovTgl').addEventListener('click',e=>{const b=e.target.closest('.tg');if(!b)return;
   if(b.dataset.ova){const v=!OV.every(o=>o.vis);OV.forEach(o=>ovVis(o,v))}else{const o=OV[+b.dataset.ov];ovVis(o,!o.vis)}
   ovTgl();if($('#sh-overlays').classList.contains('on'))ovList()});
 async function ovLoad(){try{const all=await DB.all();for(const r of all||[]){const {im,u}=await ovImg(r.blob);const o={...r,img:im,url:u};OV.push(o);ovMesh(o)}}catch(e){}}
 // câmera: permite chegar perto do chão sem cortar a imagem
 function topoDraw(){
-  const sv=$('#topoSvg');if(!S.topo||!topoSets.length){if(sv.firstChild)sv.innerHTML='';return}
+  const sv=$('#topoSvg');if(!topoVis().length){if(sv.firstChild)sv.innerHTML='';return}
   const cam=G.camera().position;let out='';
-  for(const [pts,cl,c] of topoSets){
+  for(const [pts,cl,c] of topoVis()){
     const l=cl&&pts.length>2?pts.concat([pts[0]]):pts;let seg=[];
     const flush=()=>{if(seg.length>1)out+=`<polyline points="${seg.join(' ')}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;seg=[]};
     for(const q of l){const w=G.getCoords(q.lat,q.lng,0),vis=w.x*(cam.x-w.x)+w.y*(cam.y-w.y)+w.z*(cam.z-w.z)>0;if(!vis){flush();continue}const s=G.getScreenCoords(q.lat,q.lng,0);seg.push(s.x.toFixed(1)+','+s.y.toFixed(1))}
@@ -821,10 +885,23 @@ function cull(){
     const on=front&&(h>3000||hav(pv,d)<=lim);
     d.el.classList.toggle('cull',!on)}
 }
-function camLoop(){topoDraw();if(++cullN%3===0)cull();const cam=G.camera(),h=cam.position.length()-100,n=Math.min(.05,Math.max(.0005,h*.3));if(Math.abs(cam.near-n)>n*.1){cam.near=n;cam.updateProjectionMatrix()}requestAnimationFrame(camLoop)}
+let repN=0;function rep(where,e){if(repN++<3)toast('Erro ('+where+'): '+String(e&&e.message||e).slice(0,90));try{console.error(where,e)}catch(_){}}
+addEventListener('error',e=>rep('página',e.error||e.message));
+addEventListener('unhandledrejection',e=>rep('página',e.reason));
+let camOn=false;
+function camLoop(){
+  requestAnimationFrame(camLoop);
+  // 1) câmera: deixa chegar perto do chão sem cortar a imagem
+  try{const cam=G.camera(),h=cam.position.length()-100,n=Math.min(.05,Math.max(.0005,h*.3));if(Math.abs(cam.near-n)>n*.1){cam.near=n;cam.updateProjectionMatrix()}}catch(e){rep('câmera',e)}
+  // 2) esconde nomes e pontos distantes
+  if(++cullN%3===0){try{cull()}catch(e){rep('nomes',e)}}
+  // 3) desenha as divisas do levantamento
+  try{topoDraw()}catch(e){rep('levantamento',e)}
+}
+function startCam(){if(camOn||!G)return;camOn=true;try{G.controls().minDistance=100.003}catch(e){}camLoop()}
 
 if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
-start().then(()=>{if(!G)return;html();G.controls().minDistance=100.003;camLoop();const w=()=>three()?ovLoad():setTimeout(w,300);w()});
+start().then(()=>{if(!G)return;startCam();try{html()}catch(e){rep('marcadores',e)}const w=()=>three()?ovLoad():setTimeout(w,300);w()});
 }
 </script>
 </body>
