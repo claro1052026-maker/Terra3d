@@ -151,8 +151,9 @@ textarea{width:100%;height:130px;background:#0b0f18;border:1px solid var(--line)
 .lab i{width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.5);flex:none}
 .lab span{font-size:12px;font-weight:600;color:#fff;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8);white-space:nowrap}
 .far .lab span{display:none}.far .lab i{width:7px;height:7px}
-.me{position:relative;width:20px;height:20px;border-radius:50%;background:#2f8cff;border:3px solid #fff;box-shadow:0 0 0 8px rgba(47,140,255,.25);cursor:pointer}
-.me span{position:absolute;left:50%;top:26px;transform:translateX(-50%);background:rgba(10,14,22,.88);color:#fff;font:600 12px/1.3 Figtree,system-ui,sans-serif;padding:4px 9px;border-radius:9px;white-space:nowrap;font-variant-numeric:tabular-nums;border:1px solid rgba(47,140,255,.6)}
+.me{position:relative;width:44px;height:44px;cursor:pointer}
+.me svg{position:absolute;left:50%;bottom:50%;transform:translateX(-50%);width:32px;height:43px;margin-bottom:-2px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.me span{position:absolute;left:50%;top:calc(50% + 6px);transform:translateX(-50%);background:rgba(10,14,22,.9);color:#fff;font:600 12px/1.3 Figtree,system-ui,sans-serif;padding:4px 9px;border-radius:9px;white-space:nowrap;font-variant-numeric:tabular-nums;border:1px solid rgba(47,140,255,.7)}
 .tpt{position:relative;width:16px;height:16px;pointer-events:auto;cursor:pointer}
 .tpt i{position:absolute;inset:0;border-radius:50%;background:var(--c);border:2px solid #fff}
 .tpt span{position:absolute;left:20px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8);white-space:nowrap}
@@ -562,7 +563,7 @@ function htmlImpl(){
   topoVis().forEach(([pts,cl,c,nm])=>pts.forEach((p,i)=>{if(!p.el){p.el=document.createElement('div');p.el.className='tpt';p.el.style.setProperty('--c',c);p.el.innerHTML='<i></i><span></span>';p.el.lastChild.textContent=p.label||('P'+(i+1));p.el.addEventListener('click',ev=>{ev.stopPropagation();info({n:p.label||('P'+(i+1)),r:nm+' · Topografia',lat:p.lat,lng:p.lng,d:'',topo:{pts,pt:p}})})}els.push({lat:p.lat,lng:p.lng,el:p.el})}));
   if(measure)measure.forEach(m=>{const el=document.createElement('div');el.className='mpt';els.push({lat:m.lat,lng:m.lng,el})});
   if(tapMark){const el=document.createElement('div');el.className='tap';els.push({...tapMark,el})}
-  if(me){if(!me.el){me.el=document.createElement('div');me.el.className='me';me.el.style.pointerEvents='auto';me.el.innerHTML='<span></span>';me.el.addEventListener('click',ev=>{ev.stopPropagation();info({n:'Você está aqui',r:`Precisão do GPS: ±${Math.round(me.acc)} m`,lat:me.lat,lng:me.lng,d:''})})}me.el.firstChild.textContent=`${utmStr(me)} · ±${Math.round(me.acc)} m`;els.push({lat:me.lat,lng:me.lng,el:me.el})}
+  if(me){if(!me.el){me.el=document.createElement('div');me.el.className='me';me.el.style.pointerEvents='auto';me.el.innerHTML='<svg viewBox="0 0 30 40" aria-hidden="true"><ellipse cx="15" cy="38.5" rx="8" ry="2.2" fill="rgba(0,0,0,.35)"/><circle cx="15" cy="7" r="5.5" fill="#2f8cff" stroke="#fff" stroke-width="2"/><path d="M9 14h12a3 3 0 0 1 3 3v10h-4v11h-4v-9h-2v9h-4V27H6V17a3 3 0 0 1 3-3z" fill="#2f8cff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span></span>';me.el.addEventListener('click',ev=>{ev.stopPropagation();info({n:'Você está aqui',r:`Precisão do GPS: ±${Math.round(me.acc)} m`,lat:me.lat,lng:me.lng,d:''})})}me.el.querySelector('span').textContent=`${utmStr(me)} · ±${Math.round(me.acc)} m`;els.push({lat:me.lat,lng:me.lng,el:me.el})}
   htmlEls=els;G.htmlElementsData(els);
 }
 
