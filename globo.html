@@ -151,7 +151,8 @@ textarea{width:100%;height:130px;background:#0b0f18;border:1px solid var(--line)
 .lab i{width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.5);flex:none}
 .lab span{font-size:12px;font-weight:600;color:#fff;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8);white-space:nowrap}
 .far .lab span{display:none}.far .lab i{width:7px;height:7px}
-.me{width:20px;height:20px;border-radius:50%;background:#2f8cff;border:3px solid #fff;transform:translate(-50%,-50%);box-shadow:0 0 0 8px rgba(47,140,255,.25)}
+.me{position:relative;width:20px;height:20px;border-radius:50%;background:#2f8cff;border:3px solid #fff;box-shadow:0 0 0 8px rgba(47,140,255,.25);cursor:pointer}
+.me span{position:absolute;left:50%;top:26px;transform:translateX(-50%);background:rgba(10,14,22,.88);color:#fff;font:600 12px/1.3 Figtree,system-ui,sans-serif;padding:4px 9px;border-radius:9px;white-space:nowrap;font-variant-numeric:tabular-nums;border:1px solid rgba(47,140,255,.6)}
 .tpt{position:relative;width:16px;height:16px;pointer-events:auto;cursor:pointer}
 .tpt i{position:absolute;inset:0;border-radius:50%;background:var(--c);border:2px solid #fff}
 .tpt span{position:absolute;left:20px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8);white-space:nowrap}
@@ -481,8 +482,8 @@ function build(){
     .polygonCapColor(()=>'rgba(0,0,0,0)').polygonSideColor(()=>'rgba(0,0,0,0)')
     .polygonStrokeColor(d=>d===cur?'#ffe27a':'rgba(255,255,255,.55)').polygonAltitude(d=>d===cur?.006:.003)
     .polygonsTransitionDuration(0)
-    .onPolygonClick((p,ev,c)=>tap(c,p))
-    .onGlobeClick((c)=>tap(c,null))
+    .onPolygonClick((p,ev,c)=>tap(c,p,ev))
+    .onGlobeClick((c,ev)=>tap(c,null,ev))
     .pathPoints('pts').pathPointLat('lat').pathPointLng('lng').pathPointAlt(d=>d.alt||0)
     .pathColor(d=>d.c).pathStroke(d=>d.w||null).pathTransitionDuration(0)
     .htmlLat('lat').htmlLng('lng').htmlAltitude(0).htmlElement(d=>d.el)
@@ -530,7 +531,7 @@ function html(){
   if(S.topo)topoSets.forEach(([pts,cl,c,nm])=>pts.forEach((p,i)=>{if(!p.el){p.el=document.createElement('div');p.el.className='tpt';p.el.style.setProperty('--c',c);p.el.innerHTML='<i></i><span></span>';p.el.lastChild.textContent=p.label||('P'+(i+1));p.el.addEventListener('click',ev=>{ev.stopPropagation();info({n:p.label||('P'+(i+1)),r:nm+' · Topografia',lat:p.lat,lng:p.lng,d:''})})}els.push({lat:p.lat,lng:p.lng,el:p.el})}));
   if(measure)measure.forEach(m=>{const el=document.createElement('div');el.className='mpt';els.push({lat:m.lat,lng:m.lng,el})});
   if(tapMark){const el=document.createElement('div');el.className='tap';els.push({...tapMark,el})}
-  if(me){if(!me.el){me.el=document.createElement('div');me.el.className='me';me.el.style.pointerEvents='auto';me.el.addEventListener('click',ev=>{ev.stopPropagation();info({n:'Você está aqui',r:`Precisão de ${fmtKm(me.acc/1000)}`,lat:me.lat,lng:me.lng,d:''})})}els.push({lat:me.lat,lng:me.lng,el:me.el})}
+  if(me){if(!me.el){me.el=document.createElement('div');me.el.className='me';me.el.style.pointerEvents='auto';me.el.innerHTML='<span></span>';me.el.addEventListener('click',ev=>{ev.stopPropagation();info({n:'Você está aqui',r:`Precisão do GPS: ±${Math.round(me.acc)} m`,lat:me.lat,lng:me.lng,d:''})})}me.el.firstChild.textContent=`${utmStr(me)} · ±${Math.round(me.acc)} m`;els.push({lat:me.lat,lng:me.lng,el:me.el})}
   G.htmlElementsData(els);
 }
 
@@ -547,10 +548,11 @@ $$('.sheet').forEach(s=>{let y0=null;s.addEventListener('touchstart',e=>{y0=s.sc
 
 // ---------- toque no globo ----------
 let lastTap=0;
-function tap(c,poly){
+function tap(c,poly,ev){
   if(!c)return;
+  if(ev&&ev.target&&ev.target.closest&&ev.target.closest('.pin,.me,.tpt,.lab'))return;
   const now=Date.now();
-  if(now-lastTap<320&&!measure){const a=G.pointOfView().altitude;G.pointOfView({lat:c.lat,lng:c.lng,altitude:Math.max(.02,a/2.5)},700);lastTap=0;return}
+  if(now-lastTap<320&&!measure){const a=G.pointOfView().altitude;G.pointOfView({lat:c.lat,lng:c.lng,altitude:Math.max(.00003,a/2.5)},700);lastTap=0;return}
   lastTap=now;
   if(ovEd){ovMoveTo(c.lat,c.lng);return}
   if(measure){measure.push({lat:c.lat,lng:c.lng});mUpdate();return}
