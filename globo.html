@@ -81,6 +81,7 @@ button{cursor:pointer;border:0;background:none}
 </style>
 <nav id="rail" aria-label="Ferramentas">
   <button class="rb glass" data-sheet="layers" aria-label="Lugares e camadas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/></svg><span class="tip">Lugares e camadas</span></button>
+  <button class="rb glass" id="bMark" aria-label="Marcar ponto UTM"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-6-5.4-6-10.2a6 6 0 0 1 12 0C18 15.6 12 21 12 21z"/><path d="M12 8v5M9.5 10.5h5"/></svg><span class="tip">Marcar ponto UTM</span></button>
   <button class="rb glass" data-sheet="places" aria-label="Meus lugares"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="tip">Meus lugares</span></button>
   <button class="rb glass" data-sheet="overlays" aria-label="Minhas imagens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg><span class="tip">Minhas imagens</span></button>
   <button class="rb glass" id="bMeasure" aria-label="Medir distância"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2m1-5 2 2m1-5 2 2"/></svg><span class="tip">Medir distância</span></button>
@@ -169,7 +170,7 @@ textarea{width:100%;height:130px;background:#0b0f18;border:1px solid var(--line)
   <div class="ltabs" role="tablist"><button data-t="lug" class="on" role="tab">Lugares</button><button data-t="cam" role="tab">Camadas</button></div>
   <div id="ly-lug">
     <div class="tree" id="tree"></div>
-    <div class="acts"><label class="btn" for="ovFile">Importar imagem ou KMZ</label><button class="btn" id="trAll">Recolher tudo</button></div>
+    <div class="acts"><button class="btn pri full" id="trMark">Marcar ponto UTM</button><label class="btn" for="ovFile">Importar imagem ou KMZ</label><button class="btn" id="trAll">Recolher tudo</button></div>
   </div>
   <div id="ly-cam" hidden>
   <div class="lbl">Imagem do globo</div>
@@ -323,6 +324,17 @@ textarea{width:100%;height:130px;background:#0b0f18;border:1px solid var(--line)
   <label class="fld"><span>Chave de API</span><input type="text" id="gKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…"></label>
   <label class="fld"><span>Limite mensal neste aparelho (blocos)</span><input inputmode="numeric" id="gMax" value="90000"></label>
   <div class="acts"><button class="btn pri" id="gSave">Salvar e usar</button><button class="btn" id="gDel">Apagar chave</button></div>
+</section>
+<section id="sh-mark" class="sheet glass" aria-label="Marcar ponto UTM">
+  <div class="grab"></div>
+  <div class="sh"><h2>Marcar ponto UTM</h2><button class="x" data-close aria-label="Fechar">✕</button></div>
+  <p class="hint" style="margin-top:0">SIRGAS 2000 / WGS 84. Digite as coordenadas ou preencha com a sua localização.</p>
+  <label class="fld"><span>Nome do ponto</span><input type="text" id="mkName" autocomplete="off"></label>
+  <label class="fld"><span>Zona</span><input type="text" id="mkZone" value="23L" autocapitalize="characters" autocomplete="off"></label>
+  <div class="fld"><span>Coordenadas em metros</span><div class="row2"><input inputmode="decimal" id="mkE" placeholder="E (Leste)" autocomplete="off"><input inputmode="decimal" id="mkN" placeholder="N (Norte)" autocomplete="off"></div></div>
+  <div class="acts"><button class="btn" id="mkGps">Usar minha localização</button><button class="btn" id="mkCenter">Usar centro da tela</button></div>
+  <button class="tg" id="mkTopo" aria-pressed="false" style="margin-top:6px"><span>Incluir também nos Pontos UTM do levantamento (2D)</span><i class="sw"></i></button>
+  <div class="acts"><button class="btn pri full" id="mkGo">Marcar ponto</button></div>
 </section>
 <section id="sh-tour" class="sheet glass" aria-label="Viagem guiada">
   <div class="grab"></div>
@@ -805,6 +817,28 @@ $('#oeCenter').addEventListener('click',()=>{const v=G.pointOfView();ovMoveTo(v.
 $$('.tabs button').forEach(b=>b.addEventListener('click',()=>{$$('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$$('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.p))}));
 const zoneOf=s=>{const m=String(s).trim().toUpperCase().match(/^(\d{1,2})\s*([C-X])?$/);if(!m||+m[1]<1||+m[1]>60)return null;return {zone:+m[1],south:(m[2]||'L')<'N'}};
 const num=id=>parseFloat($(id).value.replace(/\s/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));
+// ---------- marcar ponto UTM ----------
+function mkFill(lat,lng){const u=UTM.fwd(lat,lng);$('#mkZone').value=u.zone+u.band;$('#mkE').value=Math.round(u.E);$('#mkN').value=Math.round(u.N)}
+function mkOpen(){if(measure)endMeasure();$('#mkName').value='Ponto '+(pins.length+1);$('#mkTopo').setAttribute('aria-pressed',String(!!S.mkTopo));
+  if(!$('#mkE').value){const v=me||G.pointOfView();mkFill(v.lat,v.lng)}sheet('mark')}
+$('#bMark').addEventListener('click',()=>$('#sh-mark').classList.contains('on')?close():mkOpen());
+$('#trMark').addEventListener('click',mkOpen);
+$('#mkGps').addEventListener('click',()=>{if(me){mkFill(me.lat,me.lng);toast('Preenchido com a sua localização (±'+Math.round(me.acc)+' m)');return}
+  if(!navigator.geolocation){toast('Localização indisponível');return}toast('Buscando sua localização…');
+  navigator.geolocation.getCurrentPosition(p=>{mkFill(p.coords.latitude,p.coords.longitude);toast('Preenchido (±'+Math.round(p.coords.accuracy)+' m)')},()=>toast('Não foi possível obter a localização'),{enableHighAccuracy:true,timeout:20000})});
+$('#mkCenter').addEventListener('click',()=>{const v=G.pointOfView();mkFill(v.lat,v.lng)});
+$('#mkTopo').addEventListener('click',()=>{S.mkTopo=!S.mkTopo;save();$('#mkTopo').setAttribute('aria-pressed',String(S.mkTopo))});
+$('#mkGo').addEventListener('click',()=>{
+  const z=zoneOf($('#mkZone').value),E=num('#mkE'),N=num('#mkN');
+  if(!z){toast('Zona inválida. Exemplo: 23L');return}
+  if(!(E>100000&&E<900000)||!(N>0&&N<10000000)){toast('Confira E (6 dígitos) e N (7 dígitos)');return}
+  const g_=UTM.inv(z.zone,z.south,E,N),name=$('#mkName').value.trim()||('Ponto '+(pins.length+1));
+  const np={n:name,lat:g_.lat,lng:g_.lng,r:'Ponto UTM',d:''};pins.push(np);save();
+  if(S.mkTopo){try{const st=JSON.parse(localStorage.getItem('topo.state'))||{walkPoints:[],walkTrack:[],manualPoints:[]};st.manualPoints=st.manualPoints||[];st.manualPoints.push({lat:g_.lat,lng:g_.lng,label:name});st.t=Date.now();localStorage.setItem('topo.state',JSON.stringify(st));
+    if(!TOPO.manualPoints){TOPO.manualPoints=[];topoSets.push([TOPO.manualPoints,TOPO.closeManual,'#a9c27a','Pontos UTM','manual'])}TOPO.manualPoints.push({lat:g_.lat,lng:g_.lng,label:name})}catch(e){}}
+  $('#mkE').value='';$('#mkN').value='';html();
+  G.controls().autoRotate=false;G.pointOfView({lat:np.lat,lng:np.lng,altitude:0.4/R},1600);info(np,true);toast('Ponto marcado: '+name);
+});
 $('#uApply').addEventListener('click',()=>{const z=zoneOf($('#uZone').value),E1=num('#uE1'),N1=num('#uN1'),E2=num('#uE2'),N2=num('#uN2');
   if(!z||![E1,N1,E2,N2].every(isFinite)||E2<=E1||N1<=N2){toast('Confira: zona (ex.: 23L), E à direita maior, N de cima maior');return}
   Object.assign(ovEd,z);ovEd.aff=[(E2-E1)/ovEd.W,0,E1,0,(N2-N1)/ovEd.H,N1];ovUpd();ovFly(ovEd);toast('Imagem posicionada')});
