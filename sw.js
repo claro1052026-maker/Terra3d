@@ -1,5 +1,5 @@
 // Topografia: funciona sem internet com o que já foi visto
-const APP = 'topografia-v4';
+const APP = 'topografia-v5';
 const LIBS = 'topografia-libs-v1';
 const TILES = 'topografia-tiles-v1';
 const MAX_TILES = 5000; // ~100 a 150 MB de imagens de satélite
@@ -11,7 +11,7 @@ const TILE_HOSTS = /server\.arcgisonline\.com$|tiles\.maps\.eox\.at$|tile\.opens
 const LIB_HOSTS = /cdn\.jsdelivr\.net$|unpkg\.com$|cdnjs\.cloudflare\.com$|^fonts\.(googleapis|gstatic)\.com$/;
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(ASSETS)));
+  e.waitUntil(caches.open(APP).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
@@ -43,7 +43,8 @@ self.addEventListener('fetch', e => {
     const isShell = req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
     if (isShell) {
       e.respondWith(
-        fetch(req).then(resp => { const cl = resp.clone(); caches.open(APP).then(c => c.put(req, cl)); return resp; })
+        // sempre confere no servidor se há versão nova (sem usar a cópia guardada pelo navegador)
+        fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(resp => { const cl = resp.clone(); caches.open(APP).then(c => c.put(req, cl)); return resp; })
           .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('./index.html')))
       );
       return;
